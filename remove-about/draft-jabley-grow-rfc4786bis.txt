@@ -1,0 +1,1490 @@
+
+
+
+
+Network Working Group                                           J. Abley
+Internet-Draft                                                Cloudflare
+Obsoletes: 4786, 6382 (if approved)                         K. Lindqvist
+Intended status: Best Current Practice                             ICANN
+Expires: 24 June 2027                                   21 December 2026
+
+
+                     Operation of Anycast Services
+                  draft-jabley-grow-rfc4786bis-latest
+
+Abstract
+
+   As the Internet has grown, many services with high availability
+   requirements have come to be distributed using anycast.  RFC 4786
+   described the operation of such services at a time when anycast was
+   used mainly for the DNS, and when a change of route in the middle of
+   a transaction was treated as a rare nuisance to be warned about.
+
+   Twenty years later anycast carries long-lived, stateful, encrypted
+   sessions, is used for the source addresses of outbound traffic as
+   well as for the destination addresses of services, and is deployed by
+   operators who engineer flow stability rather than hope for it.  This
+   document updates the guidance accordingly.  It retains the routing
+   and operational advice of RFC 4786 that remains sound, adds guidance
+   on anticipating, measuring and repairing flows disrupted by routing
+   change, and revisits the use of anycast in routing security and in
+   the mitigation of denial-of-service attacks.
+
+   This document obsoletes RFC 4786 and RFC 6382.
+
+Discussion Venues
+
+   This note is to be removed before publishing as an RFC.
+
+   Discussion of this document takes place on the Global Routing
+   Operations Working Group mailing list (grow@ietf.org), which is
+   archived at https://mailarchive.ietf.org/arch/browse/grow/.
+
+   Source for this draft and an issue tracker can be found at
+   https://github.com/draft-jabley/draft-jabley-grow-rfc4786bis.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 24 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction
+     1.1.  What Has Changed Since RFC 4786
+     1.2.  Relationship to Other Documents
+     1.3.  Requirements Language
+   2.  Terminology
+   3.  Anycast Service Distribution
+     3.1.  General Description
+     3.2.  Uses of Anycast
+   4.  The Flow Survivability Problem
+   5.  Anticipating Disruption
+     5.1.  Routing Stability
+     5.2.  Planned Changes Without Breakage
+     5.3.  Making Nodes Interchangeable
+     5.4.  Leaving Anycast After Setup
+   6.  Measuring Disruption
+     6.1.  Catchment Stability
+     6.2.  Flow-Level Signals at the Node
+     6.3.  Correlation
+     6.4.  Node Identification
+   7.  Repairing Disrupted Flows
+     7.1.  Inter-Node Steering
+     7.2.  Ownership in the Transport Tuple
+     7.3.  Ownership in the Protocol
+     7.4.  Choosing a Combination
+   8.  Anycast as a Source Address
+   9.  Design and Routing Considerations
+     9.1.  Node Placement and Customer Cones
+     9.2.  Routing Systems
+       9.2.1.  Anycast within an IGP
+       9.2.2.  Anycast within the Global Internet
+     9.3.  Signalling Service Availability
+     9.4.  Covering Prefix
+     9.5.  Route Flap Damping
+     9.6.  Reverse Path Forwarding Checks
+     9.7.  Propagation Scope
+     9.8.  Other People's Networks
+     9.9.  Aggregation Risks
+     9.10. Addressing and Address Permanence
+     9.11. Node Autonomy
+     9.12. Multi-Service Nodes
+   10. Routing Security and Origin ASNs
+     10.1.  ROAs for Anycast Prefixes
+     10.2.  Choice of Origin ASN
+     10.3.  Why RFC 6382 Is No Longer Best Current Practice
+     10.4.  What RFC 6382 Got Right
+     10.5.  Hijack Detection
+   11. Operations
+     11.1.  Capacity Planning
+     11.2.  ICMP
+   12. Anycast and Denial of Service
+     12.1.  A Distributed Vantage Point
+     12.2.  Characterising Sources
+     12.3.  Locating Spoofed Senders
+     12.4.  Sizing an Attack
+     12.5.  Response Playbooks
+     12.6.  Interaction with Flow Survivability
+     12.7.  Sharing Observations
+   13. Security Considerations
+     13.1.  Service Compromise
+     13.2.  Service Hijacking
+     13.3.  New Considerations
+   14. IANA Considerations
+   15. References
+     15.1.  Normative References
+     15.2.  Informative References
+   Appendix A.  Deployed Examples
+   Appendix B.  Changes from RFC 4786
+   Appendix C.  Open Issues
+   Acknowledgements
+   Authors' Addresses
+
+1.  Introduction
+
+   This document is addressed to network operators who are considering
+   whether to deploy or operate a distributed service using anycast.  It
+   describes the best current practice for doing so, but does not
+   recommend whether any particular service should or should not be
+   deployed using anycast.
+
+   To distribute a service using anycast, the service is first
+   associated with a stable set of IP addresses, and reachability to
+   those addresses is advertised in a routing system from multiple,
+   independent service nodes.  Anycast as a technique is described in
+   [RFC1546]; the architectural considerations of anycast are discussed
+   in [RFC7094].  This document is concerned with operations.
+
+   The techniques and considerations described in this document apply to
+   services reachable over both IPv4 and IPv6, and to anycast both
+   within an Interior Gateway Protocol (IGP) and across the global
+   Internet using the Border Gateway Protocol (BGP) [RFC4271].
+
+1.1.  What Has Changed Since RFC 4786
+
+   [RFC4786] was published in 2006.  Its guidance was written largely
+   from the experience of operating anycast DNS services, and it is
+   still broadly correct about the routing system.  What has changed is
+   the kind of traffic anycast is asked to carry, the tools operators
+   have to keep that traffic working, and the threats it faces.
+
+   Anycast now carries long-lived, stateful sessions.  In 2006 the
+      canonical anycast transaction was a single UDP query and response.
+      Today anycast service addresses front content delivery networks,
+      reverse proxies, public DNS resolvers using encrypted transports,
+      and API gateways.  The typical flow is a TLS session or a QUIC
+      connection lasting seconds to hours.  [RFC4786] observed that the
+      routing system's choice of node ought to be stable for longer than
+      a transaction; for many services today that is no longer something
+      that can be assumed.
+
+   QUIC blurs the line between datagrams and sessions.  QUIC [RFC9000]
+      carries connection state over UDP, identifies connections by
+      connection IDs rather than by addresses and ports, and allows
+      connections to migrate between addresses.  This gives operators
+      new ways to keep a connection attached to the node that holds its
+      state, and new ways to move it off an anycast address altogether.
+
+   Flow stability is engineered, not hoped for.  Large operators have
+      shown that flows disrupted by routing change can be anticipated,
+      measured and repaired.  Google's "stabilised anycast" forwards
+      packets that arrive at the wrong site to the site that holds their
+      connection state [SRE-WORKBOOK] [MAGLEV].  Cloudflare's "soft-
+      unicast" divides the port space of shared addresses between
+      servers and steers returning packets accordingly [SOFT-UNICAST].
+      QUIC-LB [I-D.ietf-quic-load-balancers] encodes server identity in
+      QUIC connection IDs so that any node can route a packet to its
+      owner.  These are existence proofs that what [RFC4786] could only
+      warn about can now be addressed.
+
+   Anycast is used for source addresses.  Operators of proxies, VPN-like
+      services and content networks originate outbound connections from
+      anycast addresses, to conserve IPv4 address space and to present a
+      small, stable set of egress addresses.  Replies to such traffic
+      arrive at whichever node is closest to the remote peer, not
+      necessarily the node that sent the request.
+
+   Routing security has a cryptographic basis.  The RPKI and Route
+      Origin Validation [RFC6811] are widely deployed.  Advice given in
+      [RFC6382] about using a distinct origin autonomous system for each
+      anycast node predates that deployment and is no longer best
+      practice (Section 10).
+
+   Denial-of-service attacks are larger, and anycast is a better
+   sensor.  Anycast remains a primary defence against volumetric attack.
+      It is also a distributed vantage point: comparing what different
+      nodes see makes it possible to characterise attack sources in ways
+      that a single site cannot (Section 12).
+
+   Measurement has matured.  Catchments can be mapped from the service
+      side [VERFPLOETER] and predicted before deployment [ANYOPT], and
+      the deployment of route flap damping has been measured rather than
+      guessed at [RFD-BEACONS].
+
+1.2.  Relationship to Other Documents
+
+   This document obsoletes [RFC4786].  Text from [RFC4786] that remains
+   accurate has been retained, revised where necessary; a mapping from
+   the sections of [RFC4786] to this document is given in Appendix B.
+
+   This document also obsoletes [RFC6382], whose recommendation of a
+   unique origin autonomous system number per anycast node is reversed
+   in Section 10.2, for the reasons given in Section 10.3.
+
+   [RFC7094] remains the reference for the architectural properties of
+   anycast.  [RFC9199] gives advice specific to large authoritative DNS
+   operators, much of which concerns anycast, and is complementary to
+   this document.
+
+1.3.  Requirements Language
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in
+   BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+2.  Terminology
+
+   The following terms are retained from [RFC4786].
+
+   Service Address:  An IP address associated with a particular service
+      (e.g., the destination address used by DNS resolvers to reach a
+      particular authoritative server, or the source address used by a
+      proxy to reach an origin server).
+
+   Anycast:  The practice of making a particular Service Address
+      available in multiple, discrete, autonomous locations, such that
+      datagrams sent to it are routed to one of several available
+      locations.
+
+   Anycast Node:  An internally-connected collection of hosts and
+      routers that together provide service for an anycast Service
+      Address.  An Anycast Node might be as simple as a single host
+      participating in a routing system with adjacent routers, or it
+      might include many hosts behind one or more layer-4 load
+      balancers; in either case, to the routing system across which the
+      service is being anycast, each Anycast Node presents a unique path
+      to the Service Address.  The entire anycast system for the service
+      consists of two or more separate Anycast Nodes.
+
+   Catchment:  In physical geography, an area drained by a river, also
+      known as a drainage basin.  By analogy, as used in this document,
+      the topological region of a network within which packets directed
+      at an anycast Service Address are routed to one particular node.
+
+   Local-Scope Anycast, Local Node, Global-Scope Anycast, Global
+   Node:  As defined in [RFC4786]: a Local Node's routes are
+      deliberately propagated only to part of the routing system; a
+      Global Node's routes are potentially visible to the whole routing
+      system.
+
+   The following terms are new in this document.  Since "catchment" has
+   become standard usage, this document extends the hydrological
+   vocabulary where doing so names something that would otherwise need a
+   sentence.
+
+   Flow:  A sequence of packets that the endpoints treat as belonging
+      together and that depend on state held at the Anycast Node, such
+      as a TCP connection, a TLS session or a QUIC connection.
+
+   Flow Affinity:  The property that all packets of a flow reach the
+      Anycast Node (and, within it, the host) that holds the flow's
+      state.
+
+   Flow Survivability:  The property that a flow continues without
+      interruption across a change in the routing system that affects
+      it.
+
+   Stream Capture (Catchment Shift):  A change in the routing system
+      that moves part of one node's catchment to another node.  In
+      geomorphology, stream capture is the diversion of one river's
+      headwaters into a neighbouring river.
+
+   Avulsion:  A sudden, large stream capture, typically the result of a
+      node being withdrawn.
+
+   Watershed:  The boundary between two catchments: the set of sources
+      for which a small change in the routing system changes which node
+      they reach.  Sources near a watershed are those whose flows are
+      most exposed to disruption.
+
+   Oxbow Lake:  State for a flow that remains on a node after the flow's
+      catchment has moved away from it.
+
+   Drawdown:  The gradual removal of a node from service, by making its
+      routes less preferred and allowing existing flows to complete
+      before the routes are withdrawn (Section 5.2).
+
+   Levee:  A routing control that keeps a Local Node's routes within
+      their intended scope, such as the NO_EXPORT community [RFC1997] or
+      the Only to Customer attribute [RFC9234].  A levee breach is a
+      route leak.
+
+   Steering (Inter-Basin Transfer):  Forwarding a packet from the node
+      at which the routing system delivered it to the node that holds
+      the state for its flow (Section 7.1).
+
+   Ingress Anycast, Egress Anycast:  The use of an anycast Service
+      Address as the destination of traffic arriving at a service, and
+      as the source address of traffic sent by a service, respectively.
+
+      Help wanted: the April 1 companion to this document has many more
+      terms.  Only those that carry operational meaning belong here.
+      Contributors are invited to argue for or against each term above.
+
+3.  Anycast Service Distribution
+
+3.1.  General Description
+
+   Anycast is the name given to the practice of making a Service Address
+   available to a routing system at Anycast Nodes in two or more
+   discrete locations.  The service provided by each node is generally
+   consistent regardless of the particular node chosen by the routing
+   system to handle a particular request, although some services benefit
+   from deliberate differences between nodes in order to provide
+   locality-specific behaviour.
+
+   The routing system decides which node is used for each packet, based
+   on the topology and policy of the routing system and the point in the
+   network at which the packet originates.  The node selected can be
+   influenced by the traffic engineering capabilities of the routing
+   protocols involved; the degree of influence available to the operator
+   depends on the scale of the routing system.  Even distribution of
+   load between nodes is difficult to achieve with routing alone; coarse
+   distribution of load, and distribution for reliability, are usually
+   achievable.
+
+   The scale of the routing system through which a service is anycast
+   can vary from an IGP connecting a handful of components, or the
+   equal-cost paths within a single data centre, to BGP connecting the
+   global Internet.
+
+3.2.  Uses of Anycast
+
+   [RFC4786] listed the goals of anycast deployment from the perspective
+   of a DNS operator.  Those goals remain valid: coarse load
+   distribution, containment of denial-of-service traffic and flash
+   crowds, improved response time, assistance in locating the sources of
+   spoofed traffic, and reduction of a list of servers to a small set of
+   addresses.  The range of services using anycast has since widened
+   considerably and includes:
+
+   *  authoritative and recursive DNS, including DNS over TLS, HTTPS and
+      QUIC;
+
+   *  content delivery networks and reverse proxies, where an anycast
+      address is the "front door" for HTTP traffic;
+
+   *  absorption and scrubbing of denial-of-service traffic;
+
+   *  egress for proxies, privacy relays and VPN-like services
+      (Section 8);
+
+   *  time services, such as NTP; and
+
+   *  anycast within data centres, where many layer-4 load balancers
+      announce the same address to the fabric and equal-cost multipath
+      routing distributes flows between them.
+
+      Help wanted: short descriptions of current uses, with references,
+      particularly from operators of services other than the DNS.
+
+4.  The Flow Survivability Problem
+
+   When a service is anycast, the routing system makes the node
+   selection decision on behalf of the client, and it can revise that
+   decision at any time.  [RFC4786] treated this as a property of the
+   protocol being distributed: the routing system's choice of node ought
+   to be stable for substantially longer than the expected transaction
+   time.  That framing remains true, but it is no longer sufficient,
+   because the transactions are now long and the remedies are now known.
+
+   The effect of a stream capture on a flow depends on the protocol:
+
+   *  A single-datagram exchange, such as a DNS query over UDP, is
+      unaffected except for any packet in flight.
+
+   *  A TCP connection is typically reset: the new node receives a
+      segment for a connection it does not know and responds with a RST.
+
+   *  A TLS session over TCP fails in the same way, and the client must
+      establish a new connection and, at best, resume the session.
+
+   *  A QUIC connection either receives a stateless reset from the new
+      node, if that node can generate one (Section 5.3), or times out
+      silently.
+
+   Stream capture has many causes, including BGP path changes anywhere
+   between client and service, withdrawal of a node for maintenance or
+   because it has failed health checks, re-hashing of equal-cost paths
+   when a link or next hop changes, and changes of policy in networks
+   the operator does not control.
+
+   For egress anycast the problem is structural rather than occasional.
+   The outbound packet leaves from one node; the reply is routed to
+   whichever node is nearest the remote peer, which may be a different
+   node even when nothing in the routing system has changed (Section 8).
+
+   Operators can reason about their exposure by comparing the
+   distribution of flow lifetimes for their service with the observed
+   stability of their catchments (Section 6.1).  Exposure should be
+   measured, not assumed.
+
+   The sections that follow describe three complementary approaches:
+   anticipating disruption so that fewer flows are affected (Section 5),
+   measuring disruption so that operators know when it happens
+   (Section 6), and repairing flows that arrive at the wrong node
+   (Section 7).
+
+5.  Anticipating Disruption
+
+5.1.  Routing Stability
+
+   The most effective way to protect flows is to avoid stream capture in
+   the first place.  Announcements of Service Address routes should be
+   stable, and changes to them (prepending, communities, withdrawal)
+   should be infrequent and deliberate (Section 9.5).
+
+   Some routing systems support equal-cost paths to the same
+   destination.  Where multiple equal-cost paths lead to different
+   Anycast Nodes, there is a risk that packets of a single flow will be
+   delivered to more than one node.  ECMP selection SHOULD be per flow
+   rather than per packet, using a hash over fields that are constant
+   for the life of the flow [RFC2992].  For IPv6, the flow label
+   [RFC6437] can be included in the hash.  Hash functions that minimise
+   re-mapping of existing flows when the set of next hops changes
+   (consistent or resilient hashing) reduce the disruption caused by the
+   addition or removal of a path.
+
+   Per-packet load balancing (PPLB) across links to different
+   neighbouring autonomous systems that have selected different nodes
+   for a Service Address will distribute packets of a single flow across
+   multiple nodes, making the service unavailable to clients behind the
+   router performing PPLB.  As [RFC4786] observed, networks that do this
+   are pathological; the observation still holds.
+
+5.2.  Planned Changes Without Breakage
+
+   Nodes are withdrawn routinely for maintenance.  A withdrawal moves
+   the node's entire catchment at once (an avulsion), and every flow in
+   that catchment is disrupted unless it can be repaired.
+
+   Operators SHOULD drain a node before withdrawing it.  A drawdown
+   makes the node's routes less preferred, for example by AS_PATH
+   prepending, by communities that lower local preference in
+   neighbouring networks, or by withdrawing from a subset of neighbours,
+   so that new flows go elsewhere while existing flows complete.  The
+   routes are withdrawn only once traffic has fallen to an acceptable
+   level.  The duration of a drawdown should be informed by the
+   distribution of flow lifetimes for the service.
+
+   Each change made during a drawdown counts against the route flap
+   damping budget of the prefix (Section 9.5).
+
+5.3.  Making Nodes Interchangeable
+
+   A node that can continue a flow it did not start needs no repair.
+   The less state is held exclusively at one node, the less a stream
+   capture matters.
+
+   [RFC4786] discussed synchronisation of service data between nodes.
+   That advice is retained: where consistent responses depend on a data
+   set, the data must be synchronised, and synchronisation across public
+   networks should be authenticated and encrypted.  Synchronisation will
+   generally involve transactions between non-anycast addresses.
+
+   The same principle now applies to keys and session secrets:
+
+   *  keys used to generate and validate QUIC Retry tokens and stateless
+      reset tokens [RFC9000], so that any node can validate a token
+      issued by another and can reset a connection it does not hold;
+
+   *  TLS session ticket keys, so that a client whose flow has been
+      moved can resume its session rather than perform a full handshake;
+      and
+
+   *  DNS cookie secrets [RFC7873], for which [RFC9018] specifies an
+      interoperable format designed with anycast in mind.
+
+   Sharing secrets between nodes reduces node autonomy (Section 9.11)
+   and enlarges the impact of a compromise; the trade-off should be made
+   deliberately.
+
+5.4.  Leaving Anycast After Setup
+
+   [RFC4786] suggested that new protocols might split large transactions
+   into an initialisation phase handled by anycast servers and a
+   sustained phase handled by non-anycast servers.  Several protocols
+   now make this possible:
+
+   *  A QUIC server can supply a preferred address during the handshake
+      (Section 9.6 of [RFC9000]); a client that migrates to it moves the
+      connection to a unicast address.
+
+   *  HTTP alternative services allow a server to direct subsequent
+      requests to another endpoint.
+
+   *  A DNS-based service can answer from an anycast address and direct
+      clients to unicast addresses for the bulk of their traffic.
+
+   Moving flows off anycast gives up some of anycast's benefits, notably
+   resilience to denial-of-service attack and economy of address space,
+   for the flows concerned.
+
+      Help wanted: experience with preferred_address in deployment, and
+      discussion of server-initiated migration beyond the handshake.
+
+6.  Measuring Disruption
+
+   [RFC4786] recommended monitoring service availability from probes
+   distributed across the routing system, recording the identity of the
+   node answering each request, and monitoring the routing system
+   itself.  That advice is retained.  Reachability alone, however, does
+   not reveal whether flows are being disrupted.
+
+6.1.  Catchment Stability
+
+   Operators SHOULD measure how often sources move between catchments,
+   not only whether the service is reachable.  Useful techniques
+   include:
+
+   *  active probing from distributed vantage points such as
+      [RIPE-ATLAS], recording the node that answers each probe over
+      time;
+
+   *  mapping catchments from the service side, by sending probes from
+      the anycast address to many destinations and observing which node
+      receives each reply [VERFPLOETER]; and
+
+   *  observing BGP from public route collectors and from the operator's
+      own sessions.
+
+   Sources whose node changes frequently lie near a watershed; the
+   proportion of traffic from such sources is a direct measure of
+   exposure to flow disruption.
+
+6.2.  Flow-Level Signals at the Node
+
+   Each node can observe the arrival of flows it does not own.  Useful
+   signals include:
+
+   *  packets for unknown TCP connections, and the RSTs sent in
+      response;
+
+   *  QUIC packets with unknown connection IDs, and the stateless resets
+      sent in response;
+
+   *  where steering is deployed (Section 7.1), the rate at which
+      packets are forwarded to another node; and
+
+   *  for egress anycast, the rate at which replies arrive at a node
+      other than the one that sent the request.
+
+   These are the direct evidence of stream capture affecting live
+   traffic.
+
+6.3.  Correlation
+
+   Flow-level signals become far more useful when correlated with
+   routing events, node withdrawals and drawdowns.  Correlation allows
+   operators to distinguish disruption caused by routing from faults in
+   the application, and to quantify the cost of each kind of routing
+   event.
+
+      Help wanted: operator experience of correlating flow-level signals
+      with routing events, and any published data on flows disrupted per
+      event.
+
+6.4.  Node Identification
+
+   Troubleshooting is greatly facilitated if mechanisms to determine the
+   identity of the node serving a request are designed into the
+   protocol.  Examples include the NSID option in the DNS [RFC5001],
+   response headers that identify the serving node in HTTP, and the
+   hostname in an SMTP greeting.  Provision of such in-band mechanisms
+   for node identification is strongly recommended for services
+   distributed using anycast.  Node identification also allows clients
+   and probes to observe stream capture directly.
+
+7.  Repairing Disrupted Flows
+
+   When a packet arrives at a node that does not hold its flow's state,
+   the flow can still be saved if the receiving node can work out which
+   node does hold the state and forward the packet there.  The
+   approaches below differ in how that information is obtained.
+
+7.1.  Inter-Node Steering
+
+   A node that receives a packet for a flow it does not own forwards the
+   packet to the node that does.  The owner is identified using
+   connection tracking, consistent hashing over the flow's addresses and
+   ports, or both, and the packet is typically encapsulated for
+   transport between nodes.  This is the approach described as
+   "stabilised anycast" in [SRE-WORKBOOK].
+
+   Steering requires:
+
+   *  a path between nodes that does not itself depend on the anycast
+      routes, with sufficient capacity for the steered traffic;
+
+   *  a shared or deterministic view of which node owns each flow;
+
+   *  MTU headroom for encapsulation, or a means to avoid fragmentation;
+      and
+
+   *  a defined behaviour when the owning node is no longer available.
+
+   Steering deliberately couples nodes that [RFC4786] recommended
+   keeping autonomous (Section 9.11).
+
+7.2.  Ownership in the Transport Tuple
+
+   Where many servers or nodes share one address, the layer-4 port space
+   of that address can be divided between them, so that the destination
+   port of a returning packet identifies the owner.  A packet arriving
+   at the wrong node can then be steered by inspection of its header,
+   without per-flow state.  This is the approach described as "soft-
+   unicast" in [SOFT-UNICAST], where it is used principally for egress
+   (Section 8).
+
+   Considerations include the per-server port budget and the risk of
+   port exhaustion; interaction with carrier-grade NAT and stateful
+   firewalls on the path; and the handling of ICMP errors, which carry
+   the original header inside their payload and need the same steering.
+
+7.3.  Ownership in the Protocol
+
+   QUIC connection IDs are chosen by the server.
+   [I-D.ietf-quic-load-balancers] specifies how a server ID can be
+   encoded in each connection ID it issues, optionally encrypted, so
+   that any load balancer or node with the configuration can route a
+   packet to the server that owns the connection, even after the
+   client's address has changed.
+
+   Server IDs SHOULD be encrypted.  Exposing server mappings in
+   connection IDs allows observers to link connections and to target
+   individual servers (Section 2.6 of [RFC9312]).
+
+7.4.  Choosing a Combination
+
+      Help wanted: a table relating protocols (UDP request/response,
+      TCP, TLS, QUIC) and deployment scale to the anticipate, measure
+      and repair techniques that suit them.  For small operators the
+      honest answer may be that anticipation and measurement are
+      sufficient and that the coupling required for repair is not
+      worthwhile.
+
+8.  Anycast as a Source Address
+
+   Operators increasingly originate outbound traffic from anycast
+   addresses, to conserve IPv4 address space, to present a small and
+   stable set of egress addresses for allow-listing, and to manage the
+   reputation and apparent location of their egress traffic.
+
+   The central problem is return-path affinity.  Replies are routed to
+   the node nearest the remote peer, which in general is not the node
+   that sent the request.  Egress anycast therefore depends on repair:
+   either inter-node steering (Section 7.1) or division of the port
+   space between nodes (Section 7.2).
+
+   Egress anycast also has effects outside the operator's network:
+
+   *  geolocation databases may associate the address with a location
+      that does not match the node actually in use;
+
+   *  rate limiters and abuse-detection systems at the remote end see
+      many users behind one address, and one user's abuse can affect the
+      reputation of all; and
+
+   *  strict reverse-path forwarding checks and stateful devices near
+      the remote peer may drop traffic whose path is asymmetric.
+
+      Help wanted: guidance from operators of egress anycast
+      deployments, particularly on ICMP handling and on the treatment of
+      port exhaustion.
+
+9.  Design and Routing Considerations
+
+9.1.  Node Placement and Customer Cones
+
+   Decisions as to where Anycast Nodes should be placed depend on the
+   goals of the service, the likely traffic, the potential for flash
+   crowds or denial-of-service traffic, the stability of the local
+   routing system, and the failure modes with respect to node failure or
+   local routing system failure.
+
+   Catchments are shaped by commercial relationships before geography.
+   Most networks prefer routes learned from customers over routes
+   learned from peers, and both over routes learned from providers.  A
+   node announced to a transit provider therefore attracts that
+   provider's entire customer cone, wherever those customers are
+   located; a node announced only to peers attracts only those peers'
+   cones.  Node placement is as much a choice of which providers to buy
+   from, and so which customer cones to sit in, as a choice of
+   locations.  Tools such as [ASRANK] help in understanding provider
+   cones.  Announcing to the same tier of provider at every node makes
+   AS_PATH length the dominant factor in node selection [ZHANG-THESIS],
+   and catchments can be predicted before deployment [ANYOPT].  [PARETO]
+   discusses the trade-offs between control, availability and stability
+   that any approach entails.
+
+   Operators SHOULD plan capacity on the assumption that a node's
+   catchment may land on its neighbours when it is withdrawn.
+
+9.2.  Routing Systems
+
+9.2.1.  Anycast within an IGP
+
+   Anycast within an IGP is commonly used to place services close to
+   users, to provide automatic fail-over, and to keep traffic off wide-
+   area links.  The routing system is typically under the control of the
+   operator of the service, so the relationship between flow lifetimes
+   and routing stability is likely to be well understood.  An IGP will
+   generally accept host routes, so no covering prefix is needed.  By
+   reducing the scope of the IGP to the hosts providing service and
+   their gateway routers, the technique can be used to build server
+   clusters; the same principle underlies anycast to fleets of layer-4
+   load balancers in data centres.
+
+9.2.2.  Anycast within the Global Internet
+
+   Service Addresses anycast across the global Internet differ in two
+   principal respects: the routing system is, in general, controlled by
+   other people, and BGP and commonly-accepted practices in its
+   deployment impose additional constraints, described in the following
+   sections.
+
+9.3.  Signalling Service Availability
+
+   Since a node must be ready to accept requests before they arrive, a
+   coupling between the routing information and the availability of the
+   service at that node is desirable.  Where a route corresponds to a
+   single service, availability of the service can trigger advertisement
+   of the route and non-availability can trigger its withdrawal; this is
+   commonly achieved by running a routing protocol implementation on the
+   server itself, driven by health checks.  Where a route covers several
+   services, see Section 9.12.
+
+   Rapid oscillation between advertisement and withdrawal causes
+   operational problems.  Nodes SHOULD be configured so that rapid
+   oscillations are avoided, for example by imposing a minimum delay
+   after withdrawal before re-advertisement (Section 9.5).  Planned
+   withdrawal SHOULD be preceded by drawdown (Section 5.2).
+
+9.4.  Covering Prefix
+
+   In the global Internet it is not possible, in general, to propagate a
+   host route with confidence that it will be accepted throughout the
+   network.  It is necessary instead to propagate a covering route that
+   is short enough to pass commonly-deployed import policies.  For IPv4
+   this is in practice a /24; for IPv6, a /48.
+
+   Where multiple Service Addresses are covered by the same route, the
+   coupling between the route and the availability of individual
+   services is lost (Section 9.12).
+
+9.5.  Route Flap Damping
+
+   Route flap damping [RFC2439] suppresses routes that change
+   frequently.  [RFC4786] was concerned that instability at one Anycast
+   Node could cause routes from other, stable nodes to be suppressed.
+
+   Damping state is kept per route per neighbour, not per prefix; it is
+   paths, not prefixes, that are damped.  Instability at one node is
+   seen by a damping router only where that node's route is, or briefly
+   becomes, the best path offered by the router's neighbour, typically
+   during path exploration after a withdrawal.  This is no worse than
+   the path exploration that follows a withdrawal from any heavily
+   multihomed network, which is what an anycast service looks like to
+   the routing system.  No anycast-specific damping practice is
+   therefore required: operators should treat the service prefix as a
+   multihomed prefix and follow ordinary damping guidance [RFC7196]
+   [RFC7454].
+
+   Damping is, however, more widely deployed than was once believed.
+   Measurement has found it in use at 8% or more of autonomous systems
+   studied, including Tier 1 networks, with around 60% of those using
+   obsolete vendor default parameters [RFD-BEACONS] [RFD-WILD].  Under
+   such parameters a small number of withdraw-and-restore cycles can
+   suppress a node's route for up to an hour.  Operators SHOULD assume
+   that damping with poor parameters exists somewhere on the paths to
+   their nodes, and SHOULD:
+
+   *  limit the rate at which the announcements of each node change;
+
+   *  prefer a single change of preference to repeated withdrawals,
+      particularly during drawdown and denial-of-service response
+      (Section 12); and
+
+   *  measure where damping applies to their own prefixes.
+
+9.6.  Reverse Path Forwarding Checks
+
+   A collection of Anycast Nodes is largely indistinguishable from a
+   multihomed site to the routing system.  Strict-mode reverse path
+   forwarding checks can drop legitimate traffic from multihomed sites
+   [RFC3704], and the same risk applies to Anycast Nodes, even if
+   individual nodes are not multihomed.  Each Anycast Node should be
+   treated as a multihomed network, and the recommendations of [RFC3704]
+   heeded.  Egress anycast (Section 8) makes this consideration apply to
+   the remote peers of a service as well as to its own neighbours.
+
+9.7.  Propagation Scope
+
+   Local Nodes provide service to a limited region and are deliberately
+   not visible to the whole Internet, for example to serve a region with
+   rich internal connectivity but unreliable or expensive external
+   connectivity.  Local Nodes advertise covering routes in such a way
+   that their propagation is restricted, using communities such as
+   NO_EXPORT [RFC1997], the Only to Customer attribute [RFC9234], or
+   peering rather than transit import policies.
+
+   Propagation should require the presence of explicit attributes rather
+   than rely on implicit default policy.  A levee breach, in which a
+   route propagates beyond its intended scope, can overwhelm a Local
+   Node and degrade service network-wide.
+
+9.8.  Other People's Networks
+
+   When anycast services are deployed across networks operated by
+   others, their reachability depends on routing policies and topology
+   changes that are unpredictable and sometimes difficult to identify.
+   Routing policies used by Anycast Nodes should be conservative, nodes
+   should be provisioned to support loads far above the average, and the
+   service should be monitored from many points (Section 6).
+
+9.9.  Aggregation Risks
+
+   The propagation of a separate route for each anycast service does not
+   scale well, and the need for covering prefixes consumes address
+   space.  Anycast remains a technique for a limited number of services
+   on the global Internet, and for networks where aggregation is not a
+   concern.
+
+9.10.  Addressing and Address Permanence
+
+   Service Addresses must be unique within the routing system that
+   connects all Anycast Nodes to all possible clients, and must be
+   chosen so that corresponding routes will propagate within that
+   routing system.  For IPv6, anycast addresses are not distinguished
+   from unicast addresses [RFC4291], and the same considerations apply.
+
+   A Service Address that is widely configured, for example in DNS root
+   hints, in the firmware of embedded devices as an NTP server, or in
+   software that will never be upgraded, should be treated as permanent.
+   Traffic to such addresses continues for decades after any attempt to
+   renumber, so the covering route can never usefully be withdrawn, and
+   renumbering adds a second address to be defended rather than
+   replacing the first.
+
+      Help wanted: data on residual traffic to renumbered root server
+      addresses would make this section concrete.
+
+9.11.  Node Autonomy
+
+   For a deployment whose goals include reliability through redundancy,
+   it is important to minimise the opportunity for a single defect to
+   compromise many nodes, or for failure of one node to cascade to
+   others.  Co-dependencies are avoided by making each node as
+   autonomous as possible, by deploying both Global and Local Nodes, and
+   by diversity of implementation.  These measures pull against
+   operational simplicity, and against the coupling between nodes that
+   steering (Section 7.1) and shared secrets (Section 5.3) require.  The
+   balance should be chosen deliberately.
+
+9.12.  Multi-Service Nodes
+
+   Where several services share a set of nodes and covering prefixes are
+   required, the operator must choose between one covering prefix per
+   service (tight coupling of route to service, at a cost in address
+   space); one prefix for all services, withdrawn if any service fails
+   (pessimistic withdrawal); or one prefix for all services with
+   interior connectivity between nodes, so that requests for an
+   unavailable service are forwarded to a node where it is available (at
+   a cost in node autonomy).  The last of these is a special case of
+   steering (Section 7.1).
+
+10.  Routing Security and Origin ASNs
+
+10.1.  ROAs for Anycast Prefixes
+
+   Operators SHOULD publish Route Origin Authorizations for every prefix
+   used to announce anycast Service Addresses.  The maxLength of each
+   ROA SHOULD match the prefix length actually announced [RFC9319], so
+   that more-specific announcements by others are invalid.
+
+10.2.  Choice of Origin ASN
+
+   Anycast Nodes for a service SHOULD originate the service's routes
+   from a single origin ASN.  An operator with good reason to use more
+   than one, for example because nodes are operated by different
+   organisations, SHOULD keep the number small and document the reason.
+
+   Node identity in the control plane, where required, SHOULD be
+   conveyed using BGP communities, such as large communities [RFC8092],
+   rather than by a distinct origin ASN.  Node identity in the data
+   plane is provided by node identification mechanisms (Section 6.4).
+
+   This restores the recommendation of [RFC4786], which advised that
+   Anycast Nodes use the same origin AS for their advertisements.
+
+10.3.  Why RFC 6382 Is No Longer Best Current Practice
+
+   [RFC6382] recommended that each node of a globally anycast service
+   use a unique origin ASN, and that monitoring systems treat
+   inconsistent origins for such prefixes as normal.  In an Internet
+   with widely deployed Route Origin Validation that advice provides
+   little benefit at some cost:
+
+   *  Route Origin Validation checks the origin, not the location.
+      Every per-node ASN is a valid origin everywhere, so a hijacker can
+      forge any one of them.  [RFC6382] itself acknowledged that origin-
+      based detection catches only accidental re-origination.
+
+   *  Treating many origins for a prefix as normal suppresses exactly
+      the alarm that a forged-origin hijack would raise.
+
+   *  Each origin requires its own ROA for every prefix, multiplying the
+      objects that must be kept correct, often across organisational
+      boundaries.
+
+   *  The scarcity of 16-bit ASNs that motivated special allocation
+      policy no longer applies.
+
+   *  The troubleshooting and attribution goals of [RFC6382] are better
+      met by communities, catchment measurement (Section 6.1) and in-
+      band node identification (Section 6.4).
+
+10.4.  What RFC 6382 Got Right
+
+   Per-node origins limit the impact of an error in a single ROA to a
+   single node, and AS path verification
+   [I-D.ietf-sidrops-aspa-verification] may be more precise when each
+   node's providers are declared separately.
+
+      Help wanted: guidance on obtaining these benefits with a single
+      origin ASN, or a frank statement of the trade-off.
+
+10.5.  Hijack Detection
+
+   A hijack of an anycast prefix looks much like an additional node.
+   Catchment measurement (Section 6.1) and node identification
+   (Section 6.4) reveal catchments served by nodes the operator does not
+   recognise, and so double as hijack detection.
+
+11.  Operations
+
+11.1.  Capacity Planning
+
+   When a node is withdrawn or fails, its catchment moves to
+   neighbouring nodes.  Operators should know where each node's
+   catchment will land and ensure the receiving nodes can absorb it,
+   including during denial-of-service attack.
+
+11.2.  ICMP
+
+   ICMP errors, including Packet Too Big messages that path MTU
+   discovery depends on, are addressed to the Service Address and may be
+   delivered to a node other than the one that sent the packet that
+   provoked them.  [RFC7690] describes the problem and mitigations in
+   the context of equal-cost multipath.  Steering (Section 7.1,
+   Section 7.2) should be applied to ICMP errors using the header they
+   quote.
+
+      Help wanted: operational experience of ICMP handling in anycast
+      and egress anycast deployments.
+
+12.  Anycast and Denial of Service
+
+   [RFC4786] described two ways in which anycast mitigates denial-of-
+   service attack: a node can sink attack traffic from within its
+   catchment, protecting other nodes, and the task of separating attack
+   from legitimate traffic is distributed across all nodes.  Both remain
+   true.  Anycast also offers an operator something more: a distributed
+   vantage point.
+
+12.1.  A Distributed Vantage Point
+
+   Each node sees only its own catchment's share of an attack.
+   Comparing what nodes see reveals properties of the attack that no
+   single site can observe.
+
+12.2.  Characterising Sources
+
+   A real host lies in exactly one catchment at a time.  A source
+   address that appears at many nodes simultaneously is therefore
+   spoofed, or shared by many hosts.  Conversely, traffic claiming one
+   source but seen at several nodes with consistent per-node
+   characteristics, such as remaining hop counts, suggests several real
+   senders.  Using anycast amplification honeypots in this way,
+   [SPOOFERS] estimated that at least 21% of reflection attacks studied
+   originated from more than one network location.
+
+12.3.  Locating Spoofed Senders
+
+   The node at which spoofed traffic arrives indicates the catchment in
+   which the real sender lies.  Deliberately shifting catchments, by
+   prepending or withdrawing at selected nodes, and observing where the
+   traffic moves, narrows that location further.
+
+12.4.  Sizing an Attack
+
+   Aggregating per-node measurements gives a better estimate of the
+   volume of an attack than any one site can, including sites whose
+   links are saturated and so under-report.
+
+12.5.  Response Playbooks
+
+   During an attack an operator can absorb traffic across all nodes,
+   concentrate it on sacrificial nodes so that others remain available,
+   or move it to nodes with spare capacity.  These responses rely on
+   routing controls that should be prepared and tested in advance; the
+   routing policies of a deployment can rule some of them out
+   [ANYCAST-AGILITY].
+
+12.6.  Interaction with Flow Survivability
+
+   Every routing change made to respond to an attack also moves
+   legitimate flows, and counts against the route flap damping budget
+   (Section 9.5); a node damped mid-attack is unavailable when it is
+   needed most.  The anticipation, measurement and repair techniques of
+   Section 5, Section 6 and Section 7 are what make aggressive response
+   affordable.
+
+12.7.  Sharing Observations
+
+   Aggregating per-node telemetry requires capacity and attention to the
+   privacy of the data concerned.  Sharing summarised observations with
+   upstream networks and with researchers improves the defence of
+   others.
+
+      Help wanted: operator experience of using anycast telemetry to
+      characterise attacks, and guidance on what can safely be shared.
+
+13.  Security Considerations
+
+   The use of anycast in the mitigation of denial-of-service attack is
+   discussed in Section 12, and routing security in Section 10.
+
+13.1.  Service Compromise
+
+   Distributing a service across many nodes increases the burden of
+   monitoring and administration, which may reduce the effectiveness of
+   host and router security.  The benefit of being able to take
+   compromised nodes off-line without loss of service can be realised
+   only if there are working procedures to do so quickly and reliably.
+
+13.2.  Service Hijacking
+
+   An unauthorised party might advertise routes for anycast Service
+   Addresses and capture legitimate traffic.  A rogue node may be
+   difficult to detect, since legitimate nodes are themselves observable
+   in the routing system.  Protocols with robust authentication and
+   integrity protection should be used for anycast services that require
+   them.
+
+13.3.  New Considerations
+
+   *  The paths used to steer packets between nodes are themselves an
+      attack surface and should be authenticated and protected.
+
+   *  Server identifiers carried in plaintext in connection IDs or
+      implied by port ranges reveal internal topology.
+
+   *  Secrets shared between nodes to make them interchangeable increase
+      the impact of the compromise of any one node.
+
+   *  Egress anycast allows the abuse of one user to affect the
+      reputation of all users sharing an address, and complicates
+      attribution by remote parties.
+
+   *  Anycast services that answer unauthenticated UDP, such as the DNS
+      and NTP, can be used as reflectors in amplification attacks.
+
+14.  IANA Considerations
+
+   This document has no IANA actions.
+
+15.  References
+
+15.1.  Normative References
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/rfc/rfc2119>.
+
+   [RFC4271]  Rekhter, Y., Ed., Li, T., Ed., and S. Hares, Ed., "A
+              Border Gateway Protocol 4 (BGP-4)", RFC 4271,
+              DOI 10.17487/RFC4271, January 2006,
+              <https://www.rfc-editor.org/rfc/rfc4271>.
+
+   [RFC4291]  Hinden, R. and S. Deering, "IP Version 6 Addressing
+              Architecture", RFC 4291, DOI 10.17487/RFC4291, February
+              2006, <https://www.rfc-editor.org/rfc/rfc4291>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
+
+15.2.  Informative References
+
+   [ANYCAST-AGILITY]
+              Rizvi, A., Bertholdo, L., Ceron, J., and J. Heidemann,
+              "Anycast Agility: Network Playbooks to Fight DDoS", 31st
+              USENIX Security Symposium (USENIX Security 22), 2022,
+              <https://www.usenix.org/conference/usenixsecurity22/
+              presentation/rizvi>.
+
+   [ANYOPT]   Zhang, X., Sen, T., Zhang, Z., April, T., Chandrasekaran,
+              B., Choffnes, D., Maggs, B., Shen, H., Sitaraman, R., and
+              X. Yang, "AnyOpt: Predicting and Optimizing IP Anycast
+              Performance", Proceedings of ACM SIGCOMM 2021 ,
+              DOI 10.1145/3452296.3472935, 2021,
+              <https://doi.org/10.1145/3452296.3472935>.
+
+   [ASRANK]   CAIDA, "AS Rank", n.d., <https://asrank.caida.org/>.
+
+   [I-D.ietf-quic-load-balancers]
+              Duke, M., Banks, N., and C. Huitema, "QUIC-LB: Generating
+              Routable QUIC Connection IDs", Work in Progress, Internet-
+              Draft, draft-ietf-quic-load-balancers-22, 23 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-quic-
+              load-balancers-22>.
+
+   [I-D.ietf-sidrops-aspa-verification]
+              Azimov, A., Bogomazov, E., Bush, R., Patel, K., Snijders,
+              J., and K. Sriram, "BGP AS_PATH Validation Based on
+              Autonomous System Provider Authorization (ASPA) Objects",
+              Work in Progress, Internet-Draft, draft-ietf-sidrops-aspa-
+              verification-34, 17 December 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-
+              aspa-verification-34>.
+
+   [MAGLEV]   Eisenbud, D., Yi, C., Contavalli, C., Smith, C., Kononov,
+              R., Mann-Hielscher, E., Cilingiroglu, A., Cheyney, B.,
+              Shang, W., and J. Hosein, "Maglev: A Fast and Reliable
+              Software Network Load Balancer", 13th USENIX Symposium on
+              Networked Systems Design and Implementation (NSDI 16),
+              2016.
+
+   [PARETO]   Zhu, J., Koch, T., Mammadov, I., Yu, S., Vermeulen, K.,
+              Calder, M., Cunha, I., and E. Katz-Bassett, "The New
+              (Pareto) Frontier of Cloud Routing: High Availability,
+              Precise Control, or Configuration Stability - Choose Two",
+              Proceedings of the ACM on Networking vol. 3, CoNEXT4,
+              DOI 10.1145/3768975, November 2025,
+              <https://doi.org/10.1145/3768975>.
+
+   [RFC1546]  Partridge, C., Mendez, T., and W. Milliken, "Host
+              Anycasting Service", RFC 1546, DOI 10.17487/RFC1546,
+              November 1993, <https://www.rfc-editor.org/rfc/rfc1546>.
+
+   [RFC1997]  Chandra, R., Traina, P., and T. Li, "BGP Communities
+              Attribute", RFC 1997, DOI 10.17487/RFC1997, August 1996,
+              <https://www.rfc-editor.org/rfc/rfc1997>.
+
+   [RFC2439]  Villamizar, C., Chandra, R., and R. Govindan, "BGP Route
+              Flap Damping", RFC 2439, DOI 10.17487/RFC2439, November
+              1998, <https://www.rfc-editor.org/rfc/rfc2439>.
+
+   [RFC2992]  Hopps, C., "Analysis of an Equal-Cost Multi-Path
+              Algorithm", RFC 2992, DOI 10.17487/RFC2992, November 2000,
+              <https://www.rfc-editor.org/rfc/rfc2992>.
+
+   [RFC3704]  Baker, F. and P. Savola, "Ingress Filtering for Multihomed
+              Networks", BCP 84, RFC 3704, DOI 10.17487/RFC3704, March
+              2004, <https://www.rfc-editor.org/rfc/rfc3704>.
+
+   [RFC4786]  Abley, J. and K. Lindqvist, "Operation of Anycast
+              Services", BCP 126, RFC 4786, DOI 10.17487/RFC4786,
+              December 2006, <https://www.rfc-editor.org/rfc/rfc4786>.
+
+   [RFC5001]  Austein, R., "DNS Name Server Identifier (NSID) Option",
+              RFC 5001, DOI 10.17487/RFC5001, August 2007,
+              <https://www.rfc-editor.org/rfc/rfc5001>.
+
+   [RFC6382]  McPherson, D., Donnelly, R., and F. Scalzo, "Unique Origin
+              Autonomous System Numbers (ASNs) per Node for Globally
+              Anycasted Services", BCP 169, RFC 6382,
+              DOI 10.17487/RFC6382, October 2011,
+              <https://www.rfc-editor.org/rfc/rfc6382>.
+
+   [RFC6437]  Amante, S., Carpenter, B., Jiang, S., and J. Rajahalme,
+              "IPv6 Flow Label Specification", RFC 6437,
+              DOI 10.17487/RFC6437, November 2011,
+              <https://www.rfc-editor.org/rfc/rfc6437>.
+
+   [RFC6811]  Mohapatra, P., Scudder, J., Ward, D., Bush, R., and R.
+              Austein, "BGP Prefix Origin Validation", RFC 6811,
+              DOI 10.17487/RFC6811, January 2013,
+              <https://www.rfc-editor.org/rfc/rfc6811>.
+
+   [RFC7094]  McPherson, D., Oran, D., Thaler, D., and E. Osterweil,
+              "Architectural Considerations of IP Anycast", RFC 7094,
+              DOI 10.17487/RFC7094, January 2014,
+              <https://www.rfc-editor.org/rfc/rfc7094>.
+
+   [RFC7196]  Pelsser, C., Bush, R., Patel, K., Mohapatra, P., and O.
+              Maennel, "Making Route Flap Damping Usable", RFC 7196,
+              DOI 10.17487/RFC7196, May 2014,
+              <https://www.rfc-editor.org/rfc/rfc7196>.
+
+   [RFC7454]  Durand, J., Pepelnjak, I., and G. Doering, "BGP Operations
+              and Security", BCP 194, RFC 7454, DOI 10.17487/RFC7454,
+              February 2015, <https://www.rfc-editor.org/rfc/rfc7454>.
+
+   [RFC7690]  Byerly, M., Hite, M., and J. Jaeggli, "Close Encounters of
+              the ICMP Type 2 Kind (Near Misses with ICMPv6 Packet Too
+              Big (PTB))", RFC 7690, DOI 10.17487/RFC7690, January 2016,
+              <https://www.rfc-editor.org/rfc/rfc7690>.
+
+   [RFC7873]  Eastlake 3rd, D. and M. Andrews, "Domain Name System (DNS)
+              Cookies", RFC 7873, DOI 10.17487/RFC7873, May 2016,
+              <https://www.rfc-editor.org/rfc/rfc7873>.
+
+   [RFC8092]  Heitz, J., Ed., Snijders, J., Ed., Patel, K., Bagdonas,
+              I., and N. Hilliard, "BGP Large Communities Attribute",
+              RFC 8092, DOI 10.17487/RFC8092, February 2017,
+              <https://www.rfc-editor.org/rfc/rfc8092>.
+
+   [RFC9000]  Iyengar, J., Ed. and M. Thomson, Ed., "QUIC: A UDP-Based
+              Multiplexed and Secure Transport", RFC 9000,
+              DOI 10.17487/RFC9000, May 2021,
+              <https://www.rfc-editor.org/rfc/rfc9000>.
+
+   [RFC9018]  Sury, O., Toorop, W., Eastlake 3rd, D., and M. Andrews,
+              "Interoperable Domain Name System (DNS) Server Cookies",
+              RFC 9018, DOI 10.17487/RFC9018, April 2021,
+              <https://www.rfc-editor.org/rfc/rfc9018>.
+
+   [RFC9199]  Moura, G., Hardaker, W., Heidemann, J., and M. Davids,
+              "Considerations for Large Authoritative DNS Server
+              Operators", RFC 9199, DOI 10.17487/RFC9199, March 2022,
+              <https://www.rfc-editor.org/rfc/rfc9199>.
+
+   [RFC9234]  Azimov, A., Bogomazov, E., Bush, R., Patel, K., and K.
+              Sriram, "Route Leak Prevention and Detection Using Roles
+              in UPDATE and OPEN Messages", RFC 9234,
+              DOI 10.17487/RFC9234, May 2022,
+              <https://www.rfc-editor.org/rfc/rfc9234>.
+
+   [RFC9312]  Kühlewind, M. and B. Trammell, "Manageability of the QUIC
+              Transport Protocol", RFC 9312, DOI 10.17487/RFC9312,
+              September 2022, <https://www.rfc-editor.org/rfc/rfc9312>.
+
+   [RFC9319]  Gilad, Y., Goldberg, S., Sriram, K., Snijders, J., and B.
+              Maddison, "The Use of maxLength in the Resource Public Key
+              Infrastructure (RPKI)", BCP 185, RFC 9319,
+              DOI 10.17487/RFC9319, October 2022,
+              <https://www.rfc-editor.org/rfc/rfc9319>.
+
+   [RFD-BEACONS]
+              Gray, C., Mosig, C., Bush, R., Pelsser, C., Roughan, M.,
+              Schmidt, T. C., and M. Waehlisch, "BGP Beacons, Network
+              Tomography, and Bayesian Computation to Locate Route Flap
+              Damping", Proceedings of the ACM Internet Measurement
+              Conference (IMC 2020), 2020, <https://inet.haw-
+              hamburg.de/publications/gmbpr-bbntb-20.html>.
+
+   [RFD-WILD] Mosig, C., "Route Flap Damping in the Wild", June 2020,
+              <https://labs.ripe.net/author/clemens_mosig/route-flap-
+              damping-in-the-wild>.
+
+   [RIPE-ATLAS]
+              RIPE NCC, "RIPE Atlas", n.d., <https://atlas.ripe.net/>.
+
+   [SOFT-UNICAST]
+              Majkowski, M., "Cloudflare servers don't own IPs anymore -
+              so how do they connect to the Internet?", 25 November
+              2022, <https://blog.cloudflare.com/cloudflare-servers-
+              dont-own-ips-anymore/>.
+
+   [SPOOFERS] Degen, B., Palinckx, B., Jonker, M., van Rijswijk-Deij,
+              R., and R. Sommese, "Spoofer or Spoofers? Estimating a
+              Lower Bound on the Number of DRDoS Sources Using Anycast
+              Honeypots", arXiv 2607.14832, July 2026,
+              <https://arxiv.org/abs/2607.14832>.
+
+   [SRE-WORKBOOK]
+              Google, "The Site Reliability Workbook, Chapter 11:
+              Managing Load", 2018,
+              <https://sre.google/workbook/managing-load/>.
+
+   [VERFPLOETER]
+              de Vries, W., de O Schmidt, R., Hardaker, W., Heidemann,
+              J., de Boer, P., and A. Pras, "Broad and Load-Aware
+              Anycast Mapping with Verfploeter", Proceedings of the ACM
+              Internet Measurement Conference (IMC 2017), 2017.
+
+   [ZHANG-THESIS]
+              Zhang, X., "Proactive and Passive Performance Optimization
+              of IP Anycast", PhD dissertation Duke University, 2023.
+
+Appendix A.  Deployed Examples
+
+   This appendix describes deployments that demonstrate the techniques
+   of this document.  They are cited as existence proofs; the guidance
+   in the body of the document does not depend on any one of them.
+
+   Stabilised anycast (Google):  Packet-level load balancers at each
+      site forward packets for flows owned by another site to that site,
+      using consistent hashing and connection tracking, so that TCP
+      connections survive route changes [SRE-WORKBOOK] [MAGLEV].
+      Illustrates Section 7.1.
+
+   Soft-unicast (Cloudflare):  Egress addresses are shared between
+      servers and data centres, each server owning a slice of the port
+      space; returning packets are steered by destination port
+      [SOFT-UNICAST].  Illustrates Section 7.2 and Section 8.
+
+   QUIC-LB:  Server identifiers encoded, optionally encrypted, in QUIC
+      connection IDs allow any load balancer to route packets to the
+      owning server [I-D.ietf-quic-load-balancers].  Illustrates
+      Section 7.3.
+
+   Interoperable DNS cookies:  A common cookie format and shared secrets
+      allow any node of an anycast DNS service to validate cookies
+      issued by another [RFC9018].  Illustrates Section 5.3.
+
+      Help wanted: the operators concerned are invited to review,
+      correct or write these entries, and other operators to add their
+      own.
+
+Appendix B.  Changes from RFC 4786
+
+       +=========================+================+===============+
+       | RFC 4786 section        | Disposition    | This document |
+       +=========================+================+===============+
+       | 1 Introduction          | Revised        | Section 1     |
+       +-------------------------+----------------+---------------+
+       | 2 Terminology           | Extended       | Section 2     |
+       +-------------------------+----------------+---------------+
+       | 3.1 General Description | Revised        | Section 3.1   |
+       +-------------------------+----------------+---------------+
+       | 3.2 Goals               | Replaced by a  | Section 3.2   |
+       |                         | survey of uses |               |
+       +-------------------------+----------------+---------------+
+       | 4.1 Protocol            | Replaced       | Section 4 to  |
+       | Suitability             |                | Section 7     |
+       +-------------------------+----------------+---------------+
+       | 4.2 Node Placement      | Revised        | Section 9.1   |
+       +-------------------------+----------------+---------------+
+       | 4.3 Routing Systems     | Retained       | Section 9.2   |
+       +-------------------------+----------------+---------------+
+       | 4.4.1 Signalling        | Revised        | Section 9.3,  |
+       | Service Availability    |                | Section 5.2   |
+       +-------------------------+----------------+---------------+
+       | 4.4.2 Covering Prefix   | Retained       | Section 9.4   |
+       +-------------------------+----------------+---------------+
+       | 4.4.3 Equal-Cost Paths  | Moved          | Section 5.1   |
+       +-------------------------+----------------+---------------+
+       | 4.4.4 Route Dampening   | Rewritten      | Section 9.5   |
+       +-------------------------+----------------+---------------+
+       | 4.4.5 Reverse Path      | Retained       | Section 9.6   |
+       | Forwarding Checks       |                |               |
+       +-------------------------+----------------+---------------+
+       | 4.4.6 Propagation Scope | Retained       | Section 9.7   |
+       +-------------------------+----------------+---------------+
+       | 4.4.7 Other Peoples'    | Retained       | Section 9.8   |
+       | Networks                |                |               |
+       +-------------------------+----------------+---------------+
+       | 4.4.8 Aggregation Risks | Shortened      | Section 9.9   |
+       +-------------------------+----------------+---------------+
+       | 4.5 Addressing          | Extended       | Section 9.10  |
+       | Considerations          |                |               |
+       +-------------------------+----------------+---------------+
+       | 4.6 Data                | Generalised    | Section 5.3   |
+       | Synchronisation         |                |               |
+       +-------------------------+----------------+---------------+
+       | 4.7 Node Autonomy       | Retained       | Section 9.11  |
+       +-------------------------+----------------+---------------+
+       | 4.8 Multi-Service Nodes | Shortened      | Section 9.12  |
+       +-------------------------+----------------+---------------+
+       | 4.9 Node Identification | Moved          | Section 6.4   |
+       | by Clients              |                |               |
+       +-------------------------+----------------+---------------+
+       | 5.1 Monitoring          | Expanded       | Section 6     |
+       +-------------------------+----------------+---------------+
+       | 6.1 Denial-of-Service   | Replaced       | Section 12    |
+       | Attack Mitigation       |                |               |
+       +-------------------------+----------------+---------------+
+       | 6.2, 6.3 Compromise,    | Retained       | Section 13    |
+       | Hijacking               |                |               |
+       +-------------------------+----------------+---------------+
+
+                Table 1: Disposition of RFC 4786 sections
+
+   New in this document: the flow survivability problem (Section 4),
+   anticipation, measurement and repair of disrupted flows (Section 5,
+   Section 6, Section 7), egress anycast (Section 8), routing security
+   and the reversal of [RFC6382] (Section 10), and anycast as a vantage
+   point on denial-of-service attack (Section 12).
+
+Appendix C.  Open Issues
+
+   This appendix is to be removed before publication.
+
+   1.   Venue: GROW is the target.  QUIC working group review of
+        Section 7.3 and Section 5.4 is likely to be needed in any case.
+
+   2.   Normative tone: how far should this document use BCP 14
+        keywords, as opposed to the advisory tone of [RFC4786]?
+
+   3.   Scope of egress anycast: in this document, or in a companion?
+
+   4.   Scope of data-centre anycast: in this document, or left to the
+        load-balancing literature?
+
+   5.   Relationship to the CATS working group's computing-aware traffic
+        steering.
+
+   6.   Whether to merge [RFC7094] into this document.
+
+   7.   Origin ASNs: is the recommendation strictly one origin ASN per
+        service, or one per hosting organisation where several
+        organisations operate nodes?  Should the authors of [RFC6382] be
+        consulted before this draft goes further?
+
+   8.   Cross-node damping: has anyone measured instability at one node
+        causing another node's route to be damped?  If not, Section 9.5
+        will say the threat is theoretical.
+
+   9.   Measurement data on catchment stability and flows disrupted per
+        routing event, to ground Section 4 and Section 6.
+
+   10.  Server migration in QUIC beyond the handshake.
+
+Acknowledgements
+
+   This document is a revision of [RFC4786], whose acknowledgements are
+   incorporated by reference.
+
+   This document was prepared with the help of AI tools.  Claude (Opus
+   5.5, Anthropic) was used to explore ideas, to research prior work, to
+   check statements about other documents and IANA registries, and to
+   check the document for internal consistency.  The text was written
+   and edited by the authors and by the tool, and it is difficult to
+   assess precisely how much each contributed.  The authors reviewed the
+   final text and are responsible for its content.
+
+Authors' Addresses
+
+   Joe Abley
+   Cloudflare
+   Amsterdam
+   Netherlands
+   Email: jabley@cloudflare.com
+
+
+   Kurtis Lindqvist
+   ICANN
+   Email: kurtis.lindqvist@icann.org
