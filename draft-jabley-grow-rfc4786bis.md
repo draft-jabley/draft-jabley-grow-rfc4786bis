@@ -6,7 +6,7 @@ category: bcp
 obsoletes: 4786, 6382
 submissiontype: IETF
 ipr: trust200902
-area: OPS
+area: "Operations and Management"
 keyword:
   - anycast
   - BGP
