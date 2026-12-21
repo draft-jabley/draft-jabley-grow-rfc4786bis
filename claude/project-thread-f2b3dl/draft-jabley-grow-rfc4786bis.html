@@ -1,0 +1,3236 @@
+<!DOCTYPE html>
+<html lang="en" class="Internet-Draft">
+<head>
+<meta charset="utf-8">
+<meta content="Common,Latin" name="scripts">
+<meta content="initial-scale=1.0" name="viewport">
+<title>Operation of Anycast Services</title>
+<meta content="Joe Abley" name="author">
+<meta content="Kurtis Lindqvist" name="author">
+<meta content="
+       As the Internet has grown, many services with high availability
+requirements have come to be distributed using anycast. RFC 4786
+described the operation of such services at a time when anycast was
+used mainly for the DNS, and when a change of route in the middle of a
+transaction was treated as a rare nuisance to be warned about. 
+       Twenty years later anycast carries long-lived, stateful, encrypted
+sessions, is used for the source addresses of outbound traffic as
+well as for the destination addresses of services, and is deployed by
+operators who engineer flow stability rather than hope for it. This
+document updates the guidance accordingly. It retains the routing and
+operational advice of RFC 4786 that remains sound, adds guidance on
+anticipating, measuring and repairing flows disrupted by routing
+change, and revisits the use of anycast in routing security and in the
+mitigation of denial-of-service attacks. 
+       This document obsoletes RFC 4786 and RFC 6382. 
+    " name="description">
+<meta content="xml2rfc 3.35.0" name="generator">
+<meta content="anycast" name="keyword">
+<meta content="BGP" name="keyword">
+<meta content="catchment" name="keyword">
+<meta content="QUIC" name="keyword">
+<meta content="DDoS" name="keyword">
+<meta content="draft-jabley-grow-rfc4786bis-latest" name="ietf.draft">
+<!-- Generator version information:
+  xml2rfc 3.35.0
+    Python 3.14.10
+    ConfigArgParse 1.10.2
+    google-i18n-address 3.1.1
+    intervaltree 3.2.1
+    Jinja2 3.1.6
+    lxml 6.2.1
+    natsort 8.4.0
+    platformdirs 4.14.9
+    pycountry 24.6.1
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
+-->
+<link href="draft-jabley-grow-rfc4786bis.xml" rel="alternate" type="application/rfc+xml">
+<link href="#copyright" rel="license">
+<style type="text/css">@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local('Lora SemiBold'), local('Lora-SemiBold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-semibold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light dark;
+  --background-color: #fff;
+  --text-color: #222;
+  --title-color: #191919;
+  --link-color: #2a6496;
+  --highlight-color: #f9f9f9;
+  --line-color: #eee;
+  --pilcrow-weak: #ddd;
+  --pilcrow-strong: #bbb;
+  --small-font-size: 14.5px;
+  --font-mono: 'Oxygen Mono', monospace;
+  --font-title: "Sofia Sans Semi Condensed", sans-serif;
+  scrollbar-color: #bbb #eee;
+}
+body {
+  max-width: 600px;
+  margin: 75px auto;
+  padding: 0 5px;
+  color: var(--text-color);
+  background-color: var(--background-color);
+  font: 16px/22px "Lora", serif;
+  scroll-behavior: smooth;
+}
+
+.ears {
+  display: none;
+}
+
+/* headings */
+section {
+  clear: both;
+}
+.section-number {
+  padding-right: 0.5em;
+}
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-title);
+  font-weight: 680;
+  margin: 0.8em 0 0.3em;
+  font-size-adjust: 0.5;
+  color: var(--title-color);
+}
+h1 {
+  &#title {
+    font-size: 32px;
+    line-height: 40px;
+    clear: both;
+    margin: 1.5em 0 0.2em;
+  }
+  &#rfcnum {
+    margin: 1.5em 0 0.2em;
+    & + h1#title {
+      margin: 0.2em 0;
+    }
+  }
+}
+
+h1, h2, h3 {
+  font-size: 22px;
+  line-height: 27px;
+}
+h4, h5, h6 {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+/* general structure */
+.author {
+  padding-bottom: 0.3em;
+  vertical-align: top;
+}
+#abstract+p {
+  font-size: 18px;
+  line-height: 24px;
+  & code, & samp, & tt {
+    font-size: 16px;
+    line-height: 0;
+  }
+}
+
+p {
+  padding: 0;
+  margin: 0.5em 0;
+  text-align: left;
+}
+div {
+  margin: 0;
+}
+.alignRight {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    margin: 0;
+    float: right;
+    clear: both;
+  }
+  & > *:nth-child(2) {
+    clear: both;
+    display: block;
+    border: none;
+  }
+}
+svg {
+  display: block;
+  /* font-family isn't space-separated, but =~ will have to do */
+  &[font-family~="monospace" i], & [font-family~="monospace" i] {
+    font-family: var(--font-mono);
+  }
+}
+.alignCenter {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    /* this isn't optimal, but it's an existence proof.  PrinceXML doesn't
+       support flexbox yet.
+    */
+    display: table;
+    margin: 0 auto;
+  }
+}
+
+/* lists */
+ol, ul {
+  padding: 0;
+  margin: 0 0 0.5em 2em;
+  & :is(ol, ul) {
+    margin-left: 1em;
+  }
+}
+li {
+  margin: 0 0 0.25em 0;
+}
+ul.empty, .ulEmpty {
+  list-style-type: none;
+  & li {
+    margin-top: 0.5em;
+  }
+}
+:is(ul, ol).compact, .ulCompact, .olCompact {
+  margin: 0 0 0 2em;
+  & li {
+    margin: 0;
+    & :first-child { margin-top: 0; }
+    & :last-child { margin-bottom: 0; }
+  }
+}
+
+/* definition lists */
+dl {
+  clear: left;
+  --indent: 3ch;
+  /* --indent: attr(indent ch); not supported in any browser, but we can dream */
+  &.olPercent {
+    --indent: 5ch;
+    & > dt {
+      min-width: calc(var(--indent) - 2ch);
+      float: none;
+    }
+  }
+
+  dl > dd > & {
+    margin-top: 0.5em;
+    margin-bottom: 0;
+  }
+
+  &:not(.dlNewline) > dt {
+    float: left;
+    margin-right: 2ch;
+    min-width: 8ch;
+  }
+  & > dd {
+    margin-bottom: .8em;
+    margin-left: var(--indent) !important; /* stupid element overrides */
+    min-height: 2ex;
+  }
+}
+:is(dl.compact, .dlCompact) > dd {
+  margin-bottom: 0;
+  & > :is(:first-child, .break:first-child + *) {
+    margin-top: 0;
+  }
+  & > :is(:last-child) {
+    margin-bottom: 0;
+  }
+}
+:is(dd, span).break {
+  display: none;
+}
+
+/* links */
+a {
+  text-decoration: none;
+  &[href] {
+    color: var(--link-color);
+    &:hover { text-decoration: underline; }
+    &.selfRef {
+      color: var(--text-color);
+      &:hover {
+        text-decoration: none;
+        background-color: var(--highlight-color);
+      }
+    }
+  }
+}
+.iref + a[href].internal {
+  color: var(--text-color);
+}
+a.xref:is(.cite, .auto), :is(#status-of-memo, #copyright) a {
+  white-space: nowrap;
+}
+
+/* Figures */
+tt, code, pre {
+  background-color: var(--highlight-color);
+  font: 14px/22px var(--font-mono);
+}
+tt, code {
+  /* changing the font for inline elements leads to different ascender
+     and descender heights; as we want to retain baseline alignment,
+     remove leading to avoid altering the final height of lines
+     note: this fails if these blocks take an entire line,
+     a different solution would be great */
+  line-height: 0;
+}
+:is(h1, h2, h3, h4, h5, h6) :is(tt, code) {
+  font-size: 84%;
+}
+pre {
+  border: 1px solid var(--line-color);
+  font-size: 13.5px;
+  line-height: 16px;
+  letter-spacing: -0.2px;
+  margin: 5px;
+  padding: 5px;
+}
+img {
+  max-width: 100%;
+}
+figure {
+  margin: 0.5em 0;
+  padding: 0;
+  & blockquote {
+    margin: 0.8em 0.4em 0.4em;
+  }
+}
+figcaption, caption {
+  font-style: italic;
+  margin: 0.5em 1.5em;
+  text-align: left;
+  caption-side: bottom;
+}
+@media screen {
+  /* Auto-collapse boilerplate. */
+  :is(#status-of-memo, #copyright) {
+    & p {
+      margin: -2px 0;
+      max-height: 0;
+      transition: max-height 2s ease, margin 0.5s ease 0.5s;
+      overflow: hidden;
+    }
+    &:hover p,
+    & h2:target ~ p {
+      margin: 0.5em 0;
+      max-height: 500px;
+      overflow: auto;
+    }
+  }
+  pre, svg {
+    display: inline-block;
+    /* In the horizontal direction, sometimes people make over-sized figures.
+       Scrollbars for those is therefore necessary: auto adds them as necessary..
+       In the vertical direction, the line-height can combine with the font
+       asender/descender height to produce scrollbars: hidden avoids that. */
+    overflow: auto hidden;
+  }
+  pre {
+    max-width: 100%;
+    width: calc(100% - 22px - 1em);
+  }
+  svg {
+    max-width: calc(100% - 22px - 1em);
+  }
+  figure pre {
+    display: block;
+    width: calc(100% - 25px);
+  }
+  :is(pre, svg) + .pilcrow {
+    display: inline-block;
+    vertical-align: text-bottom;
+    padding-bottom: 8px;
+  }
+}
+
+/* aside, blockquote */
+aside, blockquote {
+  margin-left: 0;
+  padding: 0 2em;
+  font-style: italic;
+}
+blockquote {
+  margin: 1em 0;
+  border-left: 2px var(--pilcrow-strong) solid;
+}
+cite {
+  display: block;
+  text-align: right;
+  font-style: italic;
+}
+
+/* tables */
+table {
+  width: auto;
+  max-width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  &.right { margin-left: auto; }
+  &.center { margin-left: auto; margin-right: auto; }
+  &.left { margin-right: auto; }
+  & .text-left { text-align: left; }
+  & .text-center { text-align: center; }
+  & .text-right { text-align: right; }
+  & caption {
+    margin: 0;
+    padding: 3px 0 3px 1em;
+  }
+  & p { margin: 0; }
+}
+
+thead, tbody {
+  border: 1px solid var(--line-color);
+}
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 10px;
+}
+th {
+  background-color: var(--line-color);
+}
+:is(tr:nth-child(2n), thead+tbody > tr:nth-child(2n+1)) > td {
+  background-color: var(--background-color);
+}
+:is(tr:nth-child(2n+1), thead+tbody > tr:nth-child(2n)) > td {
+  background-color: var(--highlight-color);
+}
+
+/* pilcrow */
+a.pilcrow {
+  margin-left: 3px;
+  opacity: 0.2;
+  user-select: none;
+  &[href] {
+    color: var(--pilcrow-weak);
+    &:hover { text-decoration: none; }
+  }
+  @media not print {
+    :hover > &, &:focus {
+      opacity: 1;
+    }
+    &[href]:hover {
+      color: var(--pilcrow-strong);
+      background-color: transparent;
+    }
+  }
+  @media print {
+    display: none;
+  }
+}
+
+/* misc */
+hr {
+  border: 0;
+  border-top: 1px solid var(--line-color);
+}
+.bcp14 {
+  font-variant: small-caps;
+  font-weight: 600;
+  font-size: var(--small-font-size);
+}
+.role {
+  font-variant: all-small-caps;
+}
+sub, sup {
+  line-height: 1;
+  font-size: 80%;
+}
+
+/* info block */
+#identifiers {
+  margin: 0;
+  font-size: var(--small-font-size);
+  line-height: 18px;
+  --identifier-width: 15ch;
+  & dt {
+    width: var(--identifier-width);
+    min-width: var(--identifier-width);
+    clear: left;
+    float: left;
+    text-align: right;
+    margin-right: 1ch;
+  }
+  & dd {
+    margin: 0;
+    margin-left: calc(1em + var(--identifier-width)) !important;
+    min-width: 5em;
+  }
+  & .authors {
+    & .author {
+      display: inline-block;
+      margin-right: 1.5em;
+    }
+    & .org {
+      font-style: italic;
+    }
+  }
+}
+
+/* The prepared/rendered info at the very bottom of the page */
+.docInfo {
+  color: #999;
+  font-size: 0.9em;
+  font-style: italic;
+  margin-top: 2em;
+  & .prepared {
+    float: right;
+  }
+}
+
+/* table of contents */
+#toc {
+  padding: 0.75em 0 2em 0;
+  margin-bottom: 1em;
+
+  & nav {
+    & ul {
+      margin: 0 0.5em 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & li {
+      line-height: 1.3em;
+      margin: 2px 0;
+      padding-left: 1.2em;
+      text-indent: -1.2em;
+    }
+  }
+  & a.xref {
+    white-space: normal;
+  }
+}
+
+.references {
+  & > dt {
+    text-align: right;
+    font-weight: bold;
+    min-width: 10ch;
+    margin-right: 1.5ch;
+    &:target::before {
+      content: "⇒";
+      margin: 0 10px 0 -25px;
+    }
+  }
+  & > dd {
+    margin-left: 12ch !important;
+    overflow: visible;
+    & .refInstance {
+      margin-bottom: 0.8em;
+    }
+    & .ascii {
+      margin-bottom: 0.25em;
+    }
+  }
+}
+
+#rfc\.index\.index + ul {
+  margin-left: 0;
+}
+
+/* authors */
+address.vcard {
+  font-style: normal;
+  max-width: 20em;
+  margin: 1em auto 1em 0;
+
+  & .nameRole {
+    font-weight: 700;
+    margin-left: 0;
+  }
+  & .label {
+    margin: 0.5em 0;
+  }
+  & .type {
+    display: none;
+  }
+  & .alternative-contact {
+    margin: 0.5em 0 0.25em 0;
+  }
+  & .non-ascii {
+    margin: 0 0 0 2em;
+  }
+  & div.left {
+    text-align: left;
+  }
+  & div.right {
+    text-align: right;
+  }
+}
+
+hr.addr {
+  border-top: 1px dashed;
+  margin: 0;
+  color: #ddd;
+  max-width: calc(100% - 16px);
+}
+@media (min-width: 500px) {
+  #authors-addresses {
+    & > section {
+      column-count: 2;
+      column-gap: 20px;
+    }
+    & > section > h2 {
+      column-span: all;
+    }
+    /* hack for break-inside: avoid-column */
+    & address {
+      display: inline-block;
+      break-inside: avoid-column;
+    }
+  }
+}
+
+/* Comments */
+.rfcEditorRemove {
+  & p:first-of-type {
+    font-style: italic;
+  }
+}
+.cref {
+  background-color: rgba(249, 232, 105, 0.3);
+  padding: 2px 4px;
+}
+.crefSource {
+  font-style: italic;
+}
+
+@media screen {
+  #toc {
+    & nav {
+      font-family: var(--font-title);
+      font-weight: 360;
+      & > ul { margin-bottom: 2em; }
+      & ul {
+        margin: 0 0 0 4px;
+        & :is(p, li) {
+          margin: 2px 0;
+        }
+      }
+    }
+    & a.toplink {
+      float: right;
+    }
+  }
+}
+@media not screen {
+  #toc a.toplink {
+    display: none;
+  }
+}
+
+
+/* TOC layout for smaller screens */
+@media screen and (max-width: 929px) {
+  #toc {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    padding: 1px 0 0 0;
+    margin: 0;
+    border-bottom: 1px solid #ccc;
+    opacity: 0.6;
+    & h2 {
+      margin: 0;
+      padding: 2px 0 2px 6px;
+      padding-right: 1em;
+      font-size: 18px;
+      line-height: 24px;
+      min-width: 190px;
+      text-align: right;
+      background-color: #444;
+      color: white;
+      cursor: pointer;
+      &::before { /* css hamburger */
+        float: right;
+        position: relative;
+        width: 1em;
+        height: 1px;
+        left: -164px;
+        margin: 8px 0 0 0;
+        background: white none repeat scroll 0 0;
+        box-shadow: 0 4px 0 0 white, 0 8px 0 0 white;
+        content: "";
+      }
+    }
+    & nav {
+      display: none;
+      background-color: var(--background-color);
+      padding: 0.5em 1em 1em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      height: calc(100vh - 48px);
+      border-left: 1px solid #ddd;
+    }
+    &.active {
+      opacity: 1;
+      & nav { display: block; }
+    }
+    /* Make the collapsed ToC header render white on gray also when it's a link */
+    & h2 a,
+    & h2 a:is(:link, :focus, :hover),
+    & a.toplink,
+    & a.toplink:hover {
+      color: white;
+      background-color: #444;
+      text-decoration: none;
+    }
+    & a.toplink {
+      margin: 2px 0.5em 0;
+    }
+  }
+}
+
+/* TOC layout for wide screens */
+@media screen and (min-width: 930px) {
+  body {
+    padding-right: 360px;
+    padding-right: calc(min(180px + 20%, 500px));
+  }
+  #toc {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    right: calc(50vw - 480px);
+    width: 312px;
+    margin: 0;
+    padding: 0;
+    z-index: 1;
+    & h2 {
+      margin: 0;
+      padding: 0.25em 1em 1em 0;
+    }
+    & nav {
+      display: block;
+      height: calc(90vh - 84px);
+      bottom: 0;
+      padding: 0.5em 0 2em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    & a.toplink {
+      margin: 8px 0.5em 0;
+    }
+  }
+  img { /* future proofing */
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+/* pagination */
+@media print {
+  body {
+    width: 100%;
+  }
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+  #n-copyright-notice {
+    border-bottom: none;
+  }
+  #toc {
+    page-break-before: always;
+    border-top: none;
+    padding-top: 0;
+  }
+  #n-introduction {
+    page-break-before: always;
+  }
+  figure, pre, .vcard {
+    page-break-inside: avoid;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid;
+  }
+  :is(h2, h3, h4, h5, h6)+*, dd {
+    page-break-before: avoid;
+  }
+  pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-size: 10pt;
+  }
+  table {
+    border: 1px solid #ddd;
+  }
+  td {
+    border-top: 1px solid #ddd;
+  }
+}
+
+@page :first {
+  padding-top: 0;
+  @top-left {
+    content: normal;
+    border: none;
+  }
+  @top-center {
+    content: normal;
+    border: none;
+  }
+  @top-right {
+    content: normal;
+    border: none;
+  }
+}
+
+@page {
+  size: A4;
+  margin-bottom: 45mm;
+  padding-top: 20px;
+}
+
+/* Dark mode. */
+@media (prefers-color-scheme: dark) {
+:root {
+  --background-color: #121212;
+  --text-color: #f0f0f0;
+  --title-color: #fff;
+  --link-color: #4da4f0;
+  --highlight-color: #282828;
+  --line-color: #444;
+  --pilcrow-weak: #444;
+  --pilcrow-strong: #666;
+  scrollbar-color: #777 #333;
+}
+}
+
+/* SVG Trick: a prefix match works because only black and white are allowed */
+svg {
+  & :is([stroke="black"], [stroke^="#000"]) {
+    stroke: var(--text-color);
+  }
+  & :is([stroke="white"], [stroke^="#fff"]) {
+    stroke: var(--background-color);
+  }
+  & :is([fill="black"], [fill^="#000"], :not([fill], [fill] *)) {
+    fill: var(--text-color);
+  }
+  & :is([fill="white"], [fill^="#fff"]) {
+    fill: var(--background-color);
+  }
+}
+</style>
+
+</head>
+<body class="xml2rfc">
+<table class="ears">
+<thead><tr>
+<td class="left">Internet-Draft</td>
+<td class="center">Anycast Operations</td>
+<td class="right">December 2026</td>
+</tr></thead>
+<tfoot><tr>
+<td class="left">Abley &amp; Lindqvist</td>
+<td class="center">Expires 24 June 2027</td>
+<td class="right">[Page]</td>
+</tr></tfoot>
+</table>
+<div id="external-metadata" class="document-information"></div>
+<div id="internal-metadata" class="document-information">
+<dl id="identifiers">
+<dt class="label-workgroup">Workgroup:</dt>
+<dd class="workgroup">Network Working Group</dd>
+<dt class="label-internet-draft">Internet-Draft:</dt>
+<dd class="internet-draft">draft-jabley-grow-rfc4786bis-latest</dd>
+<dt class="label-obsoletes">Obsoletes:</dt>
+<dd class="obsoletes">
+<a href="https://www.rfc-editor.org/rfc/rfc4786" class="eref">4786</a>, <a href="https://www.rfc-editor.org/rfc/rfc6382" class="eref">6382</a> (if approved)</dd>
+<dt class="label-published">Published:</dt>
+<dd class="published">
+<time datetime="2026-12-21" class="published">21 December 2026</time>
+    </dd>
+<dt class="label-intended-status">Intended Status:</dt>
+<dd class="intended-status">Best Current Practice</dd>
+<dt class="label-expires">Expires:</dt>
+<dd class="expires"><time datetime="2027-06-24">24 June 2027</time></dd>
+<dt class="label-authors">Authors:</dt>
+<dd class="authors">
+<div class="author">
+      <div class="author-name">J. Abley</div>
+<div class="org">Cloudflare</div>
+</div>
+<div class="author">
+      <div class="author-name">K. Lindqvist</div>
+<div class="org">ICANN</div>
+</div>
+</dd>
+</dl>
+</div>
+<h1 id="title">Operation of Anycast Services</h1>
+<section id="section-abstract">
+      <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
+<p id="section-abstract-1">As the Internet has grown, many services with high availability
+requirements have come to be distributed using anycast. RFC 4786
+described the operation of such services at a time when anycast was
+used mainly for the DNS, and when a change of route in the middle of a
+transaction was treated as a rare nuisance to be warned about.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">Twenty years later anycast carries long-lived, stateful, encrypted
+sessions, is used for the source addresses of outbound traffic as
+well as for the destination addresses of services, and is deployed by
+operators who engineer flow stability rather than hope for it. This
+document updates the guidance accordingly. It retains the routing and
+operational advice of RFC 4786 that remains sound, adds guidance on
+anticipating, measuring and repairing flows disrupted by routing
+change, and revisits the use of anycast in routing security and in the
+mitigation of denial-of-service attacks.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-3">This document obsoletes RFC 4786 and RFC 6382.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
+</section>
+<section class="note rfcEditorRemove" id="section-note.1">
+      <h2 id="name-discussion-venues">
+<a href="#name-discussion-venues" class="section-name selfRef">Discussion Venues</a>
+      </h2>
+<p id="section-note.1-1">This note is to be removed before publishing as an RFC.<a href="#section-note.1-1" class="pilcrow">¶</a></p>
+<p id="section-note.1-2">Discussion of this document takes place on the
+    Global Routing Operations Working Group mailing list (grow@ietf.org),
+    which is archived at <span><a href="https://mailarchive.ietf.org/arch/browse/grow/">https://mailarchive.ietf.org/arch/browse/grow/</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
+<p id="section-note.1-3">Source for this draft and an issue tracker can be found at
+    <span><a href="https://github.com/draft-jabley/draft-jabley-grow-rfc4786bis">https://github.com/draft-jabley/draft-jabley-grow-rfc4786bis</a></span>.<a href="#section-note.1-3" class="pilcrow">¶</a></p>
+</section>
+<div id="status-of-memo">
+<section id="section-boilerplate.1">
+        <h2 id="name-status-of-this-memo">
+<a href="#name-status-of-this-memo" class="section-name selfRef">Status of This Memo</a>
+        </h2>
+<p id="section-boilerplate.1-1">
+        This Internet-Draft is submitted in full conformance with the
+        provisions of BCP 78 and BCP 79.<a href="#section-boilerplate.1-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-2">
+        Internet-Drafts are working documents of the Internet Engineering Task
+        Force (IETF). Note that other groups may also distribute working
+        documents as Internet-Drafts. The list of current Internet-Drafts is
+        at <span><a href="https://datatracker.ietf.org/drafts/current/">https://datatracker.ietf.org/drafts/current/</a></span>.<a href="#section-boilerplate.1-2" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-3">
+        Internet-Drafts are draft documents valid for a maximum of six months
+        and may be updated, replaced, or obsoleted by other documents at any
+        time. It is inappropriate to use Internet-Drafts as reference
+        material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-4">
+        This Internet-Draft will expire on 24 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="copyright">
+<section id="section-boilerplate.2">
+        <h2 id="name-copyright-notice">
+<a href="#name-copyright-notice" class="section-name selfRef">Copyright Notice</a>
+        </h2>
+<p id="section-boilerplate.2-1">
+            Copyright (c) 2026 IETF Trust and the persons identified as the
+            document authors. All rights reserved.<a href="#section-boilerplate.2-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.2-2">
+            This document is subject to BCP 78 and the IETF Trust's Legal
+            Provisions Relating to IETF Documents
+            (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
+            publication of this document. Please review these documents
+            carefully, as they describe your rights and restrictions with
+            respect to this document. Code Components extracted from this
+            document must include Revised BSD License text as described in
+            Section 4.e of the Trust Legal Provisions and are provided without
+            warranty as described in the Revised BSD License.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="toc">
+<section id="section-toc.1">
+        <a href="#" onclick="scroll(0,0)" class="toplink">▲</a><h2 id="name-table-of-contents">
+<a href="#name-table-of-contents" class="section-name selfRef">Table of Contents</a>
+        </h2>
+<nav class="toc"><ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
+            <p id="section-toc.1-1.1.1"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.1">
+                <p id="section-toc.1-1.1.2.1.1" class="keepWithNext"><a href="#section-1.1" class="auto internal xref">1.1</a>.  <a href="#name-what-has-changed-since-rfc-" class="internal xref">What Has Changed Since RFC 4786</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.2">
+                <p id="section-toc.1-1.1.2.2.1" class="keepWithNext"><a href="#section-1.2" class="auto internal xref">1.2</a>.  <a href="#name-relationship-to-other-docum" class="internal xref">Relationship to Other Documents</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.3">
+                <p id="section-toc.1-1.1.2.3.1" class="keepWithNext"><a href="#section-1.3" class="auto internal xref">1.3</a>.  <a href="#name-requirements-language" class="internal xref">Requirements Language</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
+            <p id="section-toc.1-1.2.1"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-terminology" class="internal xref">Terminology</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
+            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-anycast-service-distributio" class="internal xref">Anycast Service Distribution</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.1">
+                <p id="section-toc.1-1.3.2.1.1"><a href="#section-3.1" class="auto internal xref">3.1</a>.  <a href="#name-general-description" class="internal xref">General Description</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2">
+                <p id="section-toc.1-1.3.2.2.1"><a href="#section-3.2" class="auto internal xref">3.2</a>.  <a href="#name-uses-of-anycast" class="internal xref">Uses of Anycast</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-the-flow-survivability-prob" class="internal xref">The Flow Survivability Problem</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-anticipating-disruption" class="internal xref">Anticipating Disruption</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.1">
+                <p id="section-toc.1-1.5.2.1.1"><a href="#section-5.1" class="auto internal xref">5.1</a>.  <a href="#name-routing-stability" class="internal xref">Routing Stability</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.2">
+                <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-planned-changes-without-bre" class="internal xref">Planned Changes Without Breakage</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3">
+                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-making-nodes-interchangeabl" class="internal xref">Making Nodes Interchangeable</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.4">
+                <p id="section-toc.1-1.5.2.4.1"><a href="#section-5.4" class="auto internal xref">5.4</a>.  <a href="#name-leaving-anycast-after-setup" class="internal xref">Leaving Anycast After Setup</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-measuring-disruption" class="internal xref">Measuring Disruption</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.1">
+                <p id="section-toc.1-1.6.2.1.1"><a href="#section-6.1" class="auto internal xref">6.1</a>.  <a href="#name-catchment-stability" class="internal xref">Catchment Stability</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2">
+                <p id="section-toc.1-1.6.2.2.1"><a href="#section-6.2" class="auto internal xref">6.2</a>.  <a href="#name-flow-level-signals-at-the-n" class="internal xref">Flow-Level Signals at the Node</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3">
+                <p id="section-toc.1-1.6.2.3.1"><a href="#section-6.3" class="auto internal xref">6.3</a>.  <a href="#name-correlation" class="internal xref">Correlation</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4">
+                <p id="section-toc.1-1.6.2.4.1"><a href="#section-6.4" class="auto internal xref">6.4</a>.  <a href="#name-node-identification" class="internal xref">Node Identification</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-repairing-disrupted-flows" class="internal xref">Repairing Disrupted Flows</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.1">
+                <p id="section-toc.1-1.7.2.1.1"><a href="#section-7.1" class="auto internal xref">7.1</a>.  <a href="#name-inter-node-steering" class="internal xref">Inter-Node Steering</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.2">
+                <p id="section-toc.1-1.7.2.2.1"><a href="#section-7.2" class="auto internal xref">7.2</a>.  <a href="#name-ownership-in-the-transport-" class="internal xref">Ownership in the Transport Tuple</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.3">
+                <p id="section-toc.1-1.7.2.3.1"><a href="#section-7.3" class="auto internal xref">7.3</a>.  <a href="#name-ownership-in-the-protocol" class="internal xref">Ownership in the Protocol</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.4">
+                <p id="section-toc.1-1.7.2.4.1"><a href="#section-7.4" class="auto internal xref">7.4</a>.  <a href="#name-choosing-a-combination" class="internal xref">Choosing a Combination</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-anycast-as-a-source-address" class="internal xref">Anycast as a Source Address</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-design-and-routing-consider" class="internal xref">Design and Routing Considerations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.1">
+                <p id="section-toc.1-1.9.2.1.1"><a href="#section-9.1" class="auto internal xref">9.1</a>.  <a href="#name-node-placement-and-customer" class="internal xref">Node Placement and Customer Cones</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.2">
+                <p id="section-toc.1-1.9.2.2.1"><a href="#section-9.2" class="auto internal xref">9.2</a>.  <a href="#name-routing-systems" class="internal xref">Routing Systems</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.2.2.1">
+                    <p id="section-toc.1-1.9.2.2.2.1.1"><a href="#section-9.2.1" class="auto internal xref">9.2.1</a>.  <a href="#name-anycast-within-an-igp" class="internal xref">Anycast within an IGP</a></p>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.2.2.2">
+                    <p id="section-toc.1-1.9.2.2.2.2.1"><a href="#section-9.2.2" class="auto internal xref">9.2.2</a>.  <a href="#name-anycast-within-the-global-i" class="internal xref">Anycast within the Global Internet</a></p>
+</li>
+                </ul>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.3">
+                <p id="section-toc.1-1.9.2.3.1"><a href="#section-9.3" class="auto internal xref">9.3</a>.  <a href="#name-signalling-service-availabi" class="internal xref">Signalling Service Availability</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.4">
+                <p id="section-toc.1-1.9.2.4.1"><a href="#section-9.4" class="auto internal xref">9.4</a>.  <a href="#name-covering-prefix" class="internal xref">Covering Prefix</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.5">
+                <p id="section-toc.1-1.9.2.5.1"><a href="#section-9.5" class="auto internal xref">9.5</a>.  <a href="#name-route-flap-damping" class="internal xref">Route Flap Damping</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.6">
+                <p id="section-toc.1-1.9.2.6.1"><a href="#section-9.6" class="auto internal xref">9.6</a>.  <a href="#name-reverse-path-forwarding-che" class="internal xref">Reverse Path Forwarding Checks</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.7">
+                <p id="section-toc.1-1.9.2.7.1"><a href="#section-9.7" class="auto internal xref">9.7</a>.  <a href="#name-propagation-scope" class="internal xref">Propagation Scope</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.8">
+                <p id="section-toc.1-1.9.2.8.1"><a href="#section-9.8" class="auto internal xref">9.8</a>.  <a href="#name-other-peoples-networks" class="internal xref">Other People's Networks</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.9">
+                <p id="section-toc.1-1.9.2.9.1"><a href="#section-9.9" class="auto internal xref">9.9</a>.  <a href="#name-aggregation-risks" class="internal xref">Aggregation Risks</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.10">
+                <p id="section-toc.1-1.9.2.10.1"><a href="#section-9.10" class="auto internal xref">9.10</a>. <a href="#name-addressing-and-address-perm" class="internal xref">Addressing and Address Permanence</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.11">
+                <p id="section-toc.1-1.9.2.11.1"><a href="#section-9.11" class="auto internal xref">9.11</a>. <a href="#name-node-autonomy" class="internal xref">Node Autonomy</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.12">
+                <p id="section-toc.1-1.9.2.12.1"><a href="#section-9.12" class="auto internal xref">9.12</a>. <a href="#name-multi-service-nodes" class="internal xref">Multi-Service Nodes</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
+            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-routing-security-and-origin" class="internal xref">Routing Security and Origin ASNs</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.1">
+                <p id="section-toc.1-1.10.2.1.1"><a href="#section-10.1" class="auto internal xref">10.1</a>.  <a href="#name-roas-for-anycast-prefixes" class="internal xref">ROAs for Anycast Prefixes</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.2">
+                <p id="section-toc.1-1.10.2.2.1"><a href="#section-10.2" class="auto internal xref">10.2</a>.  <a href="#name-choice-of-origin-asn" class="internal xref">Choice of Origin ASN</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.3">
+                <p id="section-toc.1-1.10.2.3.1"><a href="#section-10.3" class="auto internal xref">10.3</a>.  <a href="#name-why-rfc-6382-is-no-longer-b" class="internal xref">Why RFC 6382 Is No Longer Best Current Practice</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.4">
+                <p id="section-toc.1-1.10.2.4.1"><a href="#section-10.4" class="auto internal xref">10.4</a>.  <a href="#name-what-rfc-6382-got-right" class="internal xref">What RFC 6382 Got Right</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.5">
+                <p id="section-toc.1-1.10.2.5.1"><a href="#section-10.5" class="auto internal xref">10.5</a>.  <a href="#name-hijack-detection" class="internal xref">Hijack Detection</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
+            <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-operations" class="internal xref">Operations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.1">
+                <p id="section-toc.1-1.11.2.1.1"><a href="#section-11.1" class="auto internal xref">11.1</a>.  <a href="#name-capacity-planning" class="internal xref">Capacity Planning</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.2">
+                <p id="section-toc.1-1.11.2.2.1"><a href="#section-11.2" class="auto internal xref">11.2</a>.  <a href="#name-icmp" class="internal xref">ICMP</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
+            <p id="section-toc.1-1.12.1"><a href="#section-12" class="auto internal xref">12</a>. <a href="#name-anycast-and-denial-of-servi" class="internal xref">Anycast and Denial of Service</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.1">
+                <p id="section-toc.1-1.12.2.1.1"><a href="#section-12.1" class="auto internal xref">12.1</a>.  <a href="#name-a-distributed-vantage-point" class="internal xref">A Distributed Vantage Point</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.2">
+                <p id="section-toc.1-1.12.2.2.1"><a href="#section-12.2" class="auto internal xref">12.2</a>.  <a href="#name-characterising-sources" class="internal xref">Characterising Sources</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.3">
+                <p id="section-toc.1-1.12.2.3.1"><a href="#section-12.3" class="auto internal xref">12.3</a>.  <a href="#name-locating-spoofed-senders" class="internal xref">Locating Spoofed Senders</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.4">
+                <p id="section-toc.1-1.12.2.4.1"><a href="#section-12.4" class="auto internal xref">12.4</a>.  <a href="#name-sizing-an-attack" class="internal xref">Sizing an Attack</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.5">
+                <p id="section-toc.1-1.12.2.5.1"><a href="#section-12.5" class="auto internal xref">12.5</a>.  <a href="#name-response-playbooks" class="internal xref">Response Playbooks</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.6">
+                <p id="section-toc.1-1.12.2.6.1"><a href="#section-12.6" class="auto internal xref">12.6</a>.  <a href="#name-interaction-with-flow-survi" class="internal xref">Interaction with Flow Survivability</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12.2.7">
+                <p id="section-toc.1-1.12.2.7.1"><a href="#section-12.7" class="auto internal xref">12.7</a>.  <a href="#name-sharing-observations" class="internal xref">Sharing Observations</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
+            <p id="section-toc.1-1.13.1"><a href="#section-13" class="auto internal xref">13</a>. <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.1">
+                <p id="section-toc.1-1.13.2.1.1"><a href="#section-13.1" class="auto internal xref">13.1</a>.  <a href="#name-service-compromise" class="internal xref">Service Compromise</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.2">
+                <p id="section-toc.1-1.13.2.2.1"><a href="#section-13.2" class="auto internal xref">13.2</a>.  <a href="#name-service-hijacking" class="internal xref">Service Hijacking</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.3">
+                <p id="section-toc.1-1.13.2.3.1"><a href="#section-13.3" class="auto internal xref">13.3</a>.  <a href="#name-new-considerations" class="internal xref">New Considerations</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
+            <p id="section-toc.1-1.14.1"><a href="#section-14" class="auto internal xref">14</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
+            <p id="section-toc.1-1.15.1"><a href="#section-15" class="auto internal xref">15</a>. <a href="#name-references" class="internal xref">References</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.1">
+                <p id="section-toc.1-1.15.2.1.1"><a href="#section-15.1" class="auto internal xref">15.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15.2.2">
+                <p id="section-toc.1-1.15.2.2.1"><a href="#section-15.2" class="auto internal xref">15.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16">
+            <p id="section-toc.1-1.16.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-deployed-examples" class="internal xref">Deployed Examples</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
+            <p id="section-toc.1-1.17.1"><a href="#appendix-B" class="auto internal xref">Appendix B</a>.  <a href="#name-changes-from-rfc-4786" class="internal xref">Changes from RFC 4786</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18">
+            <p id="section-toc.1-1.18.1"><a href="#appendix-C" class="auto internal xref">Appendix C</a>.  <a href="#name-open-issues" class="internal xref">Open Issues</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19">
+            <p id="section-toc.1-1.19.1"><a href="#appendix-D" class="auto internal xref"></a><a href="#name-acknowledgements" class="internal xref">Acknowledgements</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20">
+            <p id="section-toc.1-1.20.1"><a href="#appendix-E" class="auto internal xref"></a><a href="#name-authors-addresses" class="internal xref">Authors' Addresses</a></p>
+</li>
+        </ul>
+</nav>
+</section>
+</div>
+<div id="introduction">
+<section id="section-1">
+      <h2 id="name-introduction">
+<a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
+      </h2>
+<p id="section-1-1">This document is addressed to network operators who are considering
+whether to deploy or operate a distributed service using anycast. It
+describes the best current practice for doing so, but does not
+recommend whether any particular service should or should not be
+deployed using anycast.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">To distribute a service using anycast, the service is first associated
+with a stable set of IP addresses, and reachability to those addresses
+is advertised in a routing system from multiple, independent service
+nodes. Anycast as a technique is described in <span>[<a href="#RFC1546" class="cite xref">RFC1546</a>]</span>; the
+architectural considerations of anycast are discussed in <span>[<a href="#RFC7094" class="cite xref">RFC7094</a>]</span>.
+This document is concerned with operations.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">The techniques and considerations described in this document apply to
+services reachable over both IPv4 and IPv6, and to anycast both within
+an Interior Gateway Protocol (IGP) and across the global Internet using
+the Border Gateway Protocol (BGP) <span>[<a href="#RFC4271" class="cite xref">RFC4271</a>]</span>.<a href="#section-1-3" class="pilcrow">¶</a></p>
+<div id="what-has-changed-since-rfc-4786">
+<section id="section-1.1">
+        <h3 id="name-what-has-changed-since-rfc-">
+<a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-what-has-changed-since-rfc-" class="section-name selfRef">What Has Changed Since RFC 4786</a>
+        </h3>
+<p id="section-1.1-1"><span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> was published in 2006. Its guidance was written largely from
+the experience of operating anycast DNS services, and it is still
+broadly correct about the routing system. What has changed is the kind
+of traffic anycast is asked to carry, the tools operators have to keep
+that traffic working, and the threats it faces.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-1.1-2">
+          <dt id="section-1.1-2.1">Anycast now carries long-lived, stateful sessions.</dt>
+          <dd style="margin-left: 1.5em" id="section-1.1-2.2">
+            <p id="section-1.1-2.2.1">In 2006 the canonical anycast transaction was a single UDP query and
+response. Today anycast service addresses front content delivery
+networks, reverse proxies, public DNS resolvers using encrypted
+transports, and API gateways. The typical flow is a TLS session or a
+QUIC connection lasting seconds to hours. <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> observed that
+the routing system's choice of node ought to be stable for longer than
+a transaction; for many services today that is no longer something
+that can be assumed.<a href="#section-1.1-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-1.1-2.3">QUIC blurs the line between datagrams and sessions.</dt>
+          <dd style="margin-left: 1.5em" id="section-1.1-2.4">
+            <p id="section-1.1-2.4.1">QUIC <span>[<a href="#RFC9000" class="cite xref">RFC9000</a>]</span> carries connection state over UDP, identifies
+connections by connection IDs rather than by addresses and ports, and
+allows connections to migrate between addresses. This gives operators
+new ways to keep a connection attached to the node that holds its
+state, and new ways to move it off an anycast address altogether.<a href="#section-1.1-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-1.1-2.5">Flow stability is engineered, not hoped for.</dt>
+          <dd style="margin-left: 1.5em" id="section-1.1-2.6">
+            <p id="section-1.1-2.6.1">Large operators have shown that flows disrupted by routing change can
+be anticipated, measured and repaired. Google's "stabilised anycast"
+forwards packets that arrive at the wrong site to the site that holds
+their connection state <span>[<a href="#SRE-WORKBOOK" class="cite xref">SRE-WORKBOOK</a>]</span> <span>[<a href="#MAGLEV" class="cite xref">MAGLEV</a>]</span>. Cloudflare's
+"soft-unicast" divides the port space of shared addresses between
+servers and steers returning packets accordingly <span>[<a href="#SOFT-UNICAST" class="cite xref">SOFT-UNICAST</a>]</span>.
+QUIC-LB <span>[<a href="#I-D.ietf-quic-load-balancers" class="cite xref">I-D.ietf-quic-load-balancers</a>]</span> encodes server identity in
+QUIC connection IDs so that any node can route a packet to its owner.
+These are existence proofs that what <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> could only warn
+about can now be addressed.<a href="#section-1.1-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-1.1-2.7">Anycast is used for source addresses.</dt>
+          <dd style="margin-left: 1.5em" id="section-1.1-2.8">
+            <p id="section-1.1-2.8.1">Operators of proxies, VPN-like services and content networks
+originate outbound connections from anycast addresses, to conserve
+IPv4 address space and to present a small, stable set of egress
+addresses. Replies to such traffic arrive at whichever node is
+closest to the remote peer, not necessarily the node that sent the
+request.<a href="#section-1.1-2.8.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-1.1-2.9">Routing security has a cryptographic basis.</dt>
+          <dd style="margin-left: 1.5em" id="section-1.1-2.10">
+            <p id="section-1.1-2.10.1">The RPKI and Route Origin Validation <span>[<a href="#RFC6811" class="cite xref">RFC6811</a>]</span> are widely deployed.
+Advice given in <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> about using a distinct origin autonomous
+system for each anycast node predates that deployment and is no longer
+best practice (<a href="#routing-security" class="auto internal xref">Section 10</a>).<a href="#section-1.1-2.10.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-1.1-2.11">Denial-of-service attacks are larger, and anycast is a better sensor.</dt>
+          <dd style="margin-left: 1.5em" id="section-1.1-2.12">
+            <p id="section-1.1-2.12.1">Anycast remains a primary defence against volumetric attack. It is
+also a distributed vantage point: comparing what different nodes see
+makes it possible to characterise attack sources in ways that a single
+site cannot (<a href="#dos" class="auto internal xref">Section 12</a>).<a href="#section-1.1-2.12.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-1.1-2.13">Measurement has matured.</dt>
+          <dd style="margin-left: 1.5em" id="section-1.1-2.14">
+            <p id="section-1.1-2.14.1">Catchments can be mapped from the service side <span>[<a href="#VERFPLOETER" class="cite xref">VERFPLOETER</a>]</span> and
+predicted before deployment <span>[<a href="#ANYOPT" class="cite xref">ANYOPT</a>]</span>, and the deployment of route
+flap damping has been measured rather than guessed at <span>[<a href="#RFD-BEACONS" class="cite xref">RFD-BEACONS</a>]</span>.<a href="#section-1.1-2.14.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+</section>
+</div>
+<div id="relationship-to-other-documents">
+<section id="section-1.2">
+        <h3 id="name-relationship-to-other-docum">
+<a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-relationship-to-other-docum" class="section-name selfRef">Relationship to Other Documents</a>
+        </h3>
+<p id="section-1.2-1">This document obsoletes <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>. Text from <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> that remains
+accurate has been retained, revised where necessary; a mapping from the
+sections of <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> to this document is given in <a href="#changes" class="auto internal xref">Appendix B</a>.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
+<p id="section-1.2-2">This document also obsoletes <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span>, whose recommendation of a
+unique origin autonomous system number per anycast node is reversed in
+<a href="#origin-asn" class="auto internal xref">Section 10.2</a>, for the reasons given in <a href="#why-not-6382" class="auto internal xref">Section 10.3</a>.<a href="#section-1.2-2" class="pilcrow">¶</a></p>
+<p id="section-1.2-3"><span>[<a href="#RFC7094" class="cite xref">RFC7094</a>]</span> remains the reference for the architectural properties of
+anycast. <span>[<a href="#RFC9199" class="cite xref">RFC9199</a>]</span> gives advice specific to large authoritative DNS
+operators, much of which concerns anycast, and is complementary to this
+document.<a href="#section-1.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="requirements-language">
+<section id="section-1.3">
+        <h3 id="name-requirements-language">
+<a href="#section-1.3" class="section-number selfRef">1.3. </a><a href="#name-requirements-language" class="section-name selfRef">Requirements Language</a>
+        </h3>
+<p id="section-1.3-1">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
+"<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
+described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
+appear in all capitals, as shown here.<a href="#section-1.3-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="terminology">
+<section id="section-2">
+      <h2 id="name-terminology">
+<a href="#section-2" class="section-number selfRef">2. </a><a href="#name-terminology" class="section-name selfRef">Terminology</a>
+      </h2>
+<p id="section-2-1">The following terms are retained from <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-2-2">
+        <dt id="section-2-2.1">Service Address:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.2">
+          <p id="section-2-2.2.1">An IP address associated with a particular service (e.g., the
+destination address used by DNS resolvers to reach a particular
+authoritative server, or the source address used by a proxy to reach
+an origin server).<a href="#section-2-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-2.3">Anycast:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.4">
+          <p id="section-2-2.4.1">The practice of making a particular Service Address available in
+multiple, discrete, autonomous locations, such that datagrams sent to
+it are routed to one of several available locations.<a href="#section-2-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-2.5">Anycast Node:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.6">
+          <p id="section-2-2.6.1">An internally-connected collection of hosts and routers that together
+provide service for an anycast Service Address. An Anycast Node might
+be as simple as a single host participating in a routing system with
+adjacent routers, or it might include many hosts behind one or more
+layer-4 load balancers; in either case, to the routing system across
+which the service is being anycast, each Anycast Node presents a
+unique path to the Service Address. The entire anycast system for the
+service consists of two or more separate Anycast Nodes.<a href="#section-2-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-2.7">Catchment:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.8">
+          <p id="section-2-2.8.1">In physical geography, an area drained by a river, also known as a
+drainage basin. By analogy, as used in this document, the topological
+region of a network within which packets directed at an anycast
+Service Address are routed to one particular node.<a href="#section-2-2.8.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-2.9">Local-Scope Anycast, Local Node, Global-Scope Anycast, Global Node:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-2.10">
+          <p id="section-2-2.10.1">As defined in <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>: a Local Node's routes are deliberately
+propagated only to part of the routing system; a Global Node's routes
+are potentially visible to the whole routing system.<a href="#section-2-2.10.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<p id="section-2-3">The following terms are new in this document.<a href="#section-2-3" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-2-4">
+        <dt id="section-2-4.1">Flow:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-4.2">
+          <p id="section-2-4.2.1">A sequence of packets that the endpoints treat as belonging together
+and that depend on state held at the Anycast Node, such as a TCP
+connection, a TLS session or a QUIC connection.<a href="#section-2-4.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-4.3">Flow Affinity:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-4.4">
+          <p id="section-2-4.4.1">The property that all packets of a flow reach the Anycast Node (and,
+within it, the host) that holds the flow's state.<a href="#section-2-4.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-4.5">Flow Survivability:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-4.6">
+          <p id="section-2-4.6.1">The property that a flow continues without interruption across a
+change in the routing system that affects it.<a href="#section-2-4.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-4.7">Catchment Shift:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-4.8">
+          <p id="section-2-4.8.1">A change in the routing system that moves part of one node's
+catchment to another node.<a href="#section-2-4.8.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-4.9">Draining:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-4.10">
+          <p id="section-2-4.10.1">The gradual removal of a node from service, by making its routes less
+preferred and allowing existing flows to complete before the routes
+are withdrawn (<a href="#draining" class="auto internal xref">Section 5.2</a>).<a href="#section-2-4.10.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-4.11">Steering:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-4.12">
+          <p id="section-2-4.12.1">Forwarding a packet from the node at which the routing system
+delivered it to the node that holds the state for its flow
+(<a href="#steering" class="auto internal xref">Section 7.1</a>).<a href="#section-2-4.12.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-4.13">Ingress Anycast, Egress Anycast:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-4.14">
+          <p id="section-2-4.14.1">The use of an anycast Service Address as the destination of traffic
+arriving at a service, and as the source address of traffic sent by
+a service, respectively.<a href="#section-2-4.14.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-2-5.1">
+          <p id="section-2-5.1.1">Help wanted: contributors are invited to argue for or against each
+term above, and to propose others that carry operational meaning.<a href="#section-2-5.1.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+</section>
+</div>
+<div id="anycast-service-distribution">
+<section id="section-3">
+      <h2 id="name-anycast-service-distributio">
+<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-anycast-service-distributio" class="section-name selfRef">Anycast Service Distribution</a>
+      </h2>
+<div id="general-description">
+<section id="section-3.1">
+        <h3 id="name-general-description">
+<a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-general-description" class="section-name selfRef">General Description</a>
+        </h3>
+<p id="section-3.1-1">Anycast is the name given to the practice of making a Service Address
+available to a routing system at Anycast Nodes in two or more discrete
+locations. The service provided by each node is generally consistent
+regardless of the particular node chosen by the routing system to handle
+a particular request, although some services benefit from deliberate
+differences between nodes in order to provide locality-specific
+behaviour.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.1-2">The routing system decides which node is used for each packet, based on
+the topology and policy of the routing system and the point in the
+network at which the packet originates. The node selected can be
+influenced by the traffic engineering capabilities of the routing
+protocols involved; the degree of influence available to the operator
+depends on the scale of the routing system. Even distribution of load
+between nodes is difficult to achieve with routing alone; coarse
+distribution of load, and distribution for reliability, are usually
+achievable.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
+<p id="section-3.1-3">The scale of the routing system through which a service is anycast can
+vary from an IGP connecting a handful of components, or the
+equal-cost paths within a single data centre, to BGP connecting the
+global Internet.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="uses-of-anycast">
+<section id="section-3.2">
+        <h3 id="name-uses-of-anycast">
+<a href="#section-3.2" class="section-number selfRef">3.2. </a><a href="#name-uses-of-anycast" class="section-name selfRef">Uses of Anycast</a>
+        </h3>
+<p id="section-3.2-1"><span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> listed the goals of anycast deployment from the perspective
+of a DNS operator. Those goals remain valid: coarse load distribution,
+containment of denial-of-service traffic and flash crowds, improved
+response time, assistance in locating the sources of spoofed traffic,
+and reduction of a list of servers to a small set of addresses. The
+range of services using anycast has since widened considerably and
+includes:<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3.2-2.1">
+            <p id="section-3.2-2.1.1">authoritative and recursive DNS, including DNS over TLS, HTTPS and
+QUIC;<a href="#section-3.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.2-2.2">
+            <p id="section-3.2-2.2.1">content delivery networks and reverse proxies, where an anycast
+address is the "front door" for HTTP traffic;<a href="#section-3.2-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.2-2.3">
+            <p id="section-3.2-2.3.1">absorption and scrubbing of denial-of-service traffic;<a href="#section-3.2-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.2-2.4">
+            <p id="section-3.2-2.4.1">egress for proxies, privacy relays and VPN-like services
+(<a href="#egress" class="auto internal xref">Section 8</a>);<a href="#section-3.2-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.2-2.5">
+            <p id="section-3.2-2.5.1">time services, such as NTP; and<a href="#section-3.2-2.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-3.2-2.6">
+            <p id="section-3.2-2.6.1">anycast within data centres, where many layer-4 load balancers
+announce the same address to the fabric and equal-cost multipath
+routing distributes flows between them.<a href="#section-3.2-2.6.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-3.2-3.1">
+            <p id="section-3.2-3.1.1">Help wanted: short descriptions of current uses, with references,
+particularly from operators of services other than the DNS.<a href="#section-3.2-3.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="flow-survivability">
+<section id="section-4">
+      <h2 id="name-the-flow-survivability-prob">
+<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-the-flow-survivability-prob" class="section-name selfRef">The Flow Survivability Problem</a>
+      </h2>
+<p id="section-4-1">When a service is anycast, the routing system makes the node selection
+decision on behalf of the client, and it can revise that decision at any
+time. <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> treated this as a property of the protocol being
+distributed: the routing system's choice of node ought to be stable for
+substantially longer than the expected transaction time. That framing
+remains true, but it is no longer sufficient, because the transactions
+are now long and the remedies are now known.<a href="#section-4-1" class="pilcrow">¶</a></p>
+<p id="section-4-2">The effect of a catchment shift on a flow depends on the protocol:<a href="#section-4-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-4-3.1">
+          <p id="section-4-3.1.1">A single-datagram exchange, such as a DNS query over UDP, is
+unaffected except for any packet in flight.<a href="#section-4-3.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-4-3.2">
+          <p id="section-4-3.2.1">A TCP connection is typically reset: the new node receives a segment
+for a connection it does not know and responds with a RST.<a href="#section-4-3.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-4-3.3">
+          <p id="section-4-3.3.1">A TLS session over TCP fails in the same way, and the client must
+establish a new connection and, at best, resume the session.<a href="#section-4-3.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-4-3.4">
+          <p id="section-4-3.4.1">A QUIC connection either receives a stateless reset from the new node,
+if that node can generate one (<a href="#interchangeable" class="auto internal xref">Section 5.3</a>), or times out
+silently.<a href="#section-4-3.4.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-4-4">Catchment shifts have many causes, including BGP path changes anywhere
+between client and service, withdrawal of a node for maintenance or
+because it has failed health checks, re-hashing of equal-cost paths when
+a link or next hop changes, and changes of policy in networks the
+operator does not control.<a href="#section-4-4" class="pilcrow">¶</a></p>
+<p id="section-4-5">For egress anycast the problem is structural rather than occasional. The
+outbound packet leaves from one node; the reply is routed to whichever
+node is nearest the remote peer, which may be a different node even when
+nothing in the routing system has changed (<a href="#egress" class="auto internal xref">Section 8</a>).<a href="#section-4-5" class="pilcrow">¶</a></p>
+<p id="section-4-6">Operators can reason about their exposure by comparing the distribution
+of flow lifetimes for their service with the observed stability of their
+catchments (<a href="#catchment-stability" class="auto internal xref">Section 6.1</a>). Exposure should be measured, not
+assumed.<a href="#section-4-6" class="pilcrow">¶</a></p>
+<p id="section-4-7">The sections that follow describe three complementary approaches:
+anticipating disruption so that fewer flows are affected
+(<a href="#anticipate" class="auto internal xref">Section 5</a>), measuring disruption so that operators know when it
+happens (<a href="#measure" class="auto internal xref">Section 6</a>), and repairing flows that arrive at the wrong node
+(<a href="#repair" class="auto internal xref">Section 7</a>).<a href="#section-4-7" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="anticipate">
+<section id="section-5">
+      <h2 id="name-anticipating-disruption">
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-anticipating-disruption" class="section-name selfRef">Anticipating Disruption</a>
+      </h2>
+<div id="routing-stability">
+<section id="section-5.1">
+        <h3 id="name-routing-stability">
+<a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-routing-stability" class="section-name selfRef">Routing Stability</a>
+        </h3>
+<p id="section-5.1-1">The most effective way to protect flows is to avoid catchment shifts in
+the first place. Announcements of Service Address routes should be
+stable, and changes to them (prepending, communities, withdrawal)
+should be infrequent and deliberate (<a href="#route-flap-damping" class="auto internal xref">Section 9.5</a>).<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+<p id="section-5.1-2">Some routing systems support equal-cost paths to the same destination.
+Where multiple equal-cost paths lead to different Anycast Nodes, there
+is a risk that packets of a single flow will be delivered to more than
+one node. ECMP selection <span class="bcp14">SHOULD</span> be per flow rather than per packet, using
+a hash over fields that are constant for the life of the flow
+<span>[<a href="#RFC2992" class="cite xref">RFC2992</a>]</span>. For IPv6, the flow label <span>[<a href="#RFC6437" class="cite xref">RFC6437</a>]</span> can be included in the
+hash. Hash functions that minimise re-mapping of existing flows when the
+set of next hops changes (consistent or resilient hashing) reduce the
+disruption caused by the addition or removal of a path.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
+<p id="section-5.1-3">Per-packet load balancing (PPLB) across links to different neighbouring
+autonomous systems that have selected different nodes for a Service
+Address will distribute packets of a single flow across multiple nodes,
+making the service unavailable to clients behind the router performing
+PPLB. As <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> observed, networks that do this are pathological;
+the observation still holds.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="draining">
+<section id="section-5.2">
+        <h3 id="name-planned-changes-without-bre">
+<a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-planned-changes-without-bre" class="section-name selfRef">Planned Changes Without Breakage</a>
+        </h3>
+<p id="section-5.2-1">Nodes are withdrawn routinely for maintenance. A withdrawal moves the
+node's entire catchment at once, and every flow in that
+catchment is disrupted unless it can be repaired.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
+<p id="section-5.2-2">Operators <span class="bcp14">SHOULD</span> drain a node before withdrawing it. Draining makes the
+node's routes less preferred, for example by AS_PATH prepending,
+by communities that lower local preference in neighbouring networks,
+or by withdrawing from a subset of neighbours, so that new flows go
+elsewhere while existing flows complete. The routes are withdrawn only
+once traffic has fallen to an acceptable level. The duration of
+draining should be informed by the distribution of flow lifetimes for
+the service.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
+<p id="section-5.2-3">Each change made while draining counts against the route flap
+damping budget of the prefix (<a href="#route-flap-damping" class="auto internal xref">Section 9.5</a>).<a href="#section-5.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="interchangeable">
+<section id="section-5.3">
+        <h3 id="name-making-nodes-interchangeabl">
+<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-making-nodes-interchangeabl" class="section-name selfRef">Making Nodes Interchangeable</a>
+        </h3>
+<p id="section-5.3-1">A node that can continue a flow it did not start needs no repair. The
+less state is held exclusively at one node, the less a catchment shift
+matters.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
+<p id="section-5.3-2"><span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> discussed synchronisation of service data between nodes.
+That advice is retained: where consistent responses depend on a data
+set, the data must be synchronised, and synchronisation across public
+networks should be authenticated and encrypted. Synchronisation will
+generally involve transactions between non-anycast addresses.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
+<p id="section-5.3-3">The same principle now applies to keys and session secrets:<a href="#section-5.3-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-5.3-4.1">
+            <p id="section-5.3-4.1.1">keys used to generate and validate QUIC Retry tokens and stateless
+reset tokens <span>[<a href="#RFC9000" class="cite xref">RFC9000</a>]</span>, so that any node can validate a token issued
+by another and can reset a connection it does not hold;<a href="#section-5.3-4.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-5.3-4.2">
+            <p id="section-5.3-4.2.1">TLS session ticket keys, so that a client whose flow has been moved can
+resume its session rather than perform a full handshake; and<a href="#section-5.3-4.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-5.3-4.3">
+            <p id="section-5.3-4.3.1">DNS cookie secrets <span>[<a href="#RFC7873" class="cite xref">RFC7873</a>]</span>, for which <span>[<a href="#RFC9018" class="cite xref">RFC9018</a>]</span> specifies an
+interoperable format designed with anycast in mind.<a href="#section-5.3-4.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-5.3-5">Sharing secrets between nodes reduces node autonomy (<a href="#node-autonomy" class="auto internal xref">Section 9.11</a>)
+and enlarges the impact of a compromise; the trade-off should be made
+deliberately.<a href="#section-5.3-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="leave-anycast">
+<section id="section-5.4">
+        <h3 id="name-leaving-anycast-after-setup">
+<a href="#section-5.4" class="section-number selfRef">5.4. </a><a href="#name-leaving-anycast-after-setup" class="section-name selfRef">Leaving Anycast After Setup</a>
+        </h3>
+<p id="section-5.4-1"><span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> suggested that new protocols might split large transactions
+into an initialisation phase handled by anycast servers and a sustained
+phase handled by non-anycast servers. Several protocols now make this
+possible:<a href="#section-5.4-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-5.4-2.1">
+            <p id="section-5.4-2.1.1">A QUIC server can supply a preferred address during the handshake
+(<span><a href="https://rfc-editor.org/rfc/rfc9000#section-9.6" class="relref">Section 9.6</a> of [<a href="#RFC9000" class="cite xref">RFC9000</a>]</span>); a client that migrates to it moves the
+connection to a unicast address.<a href="#section-5.4-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-5.4-2.2">
+            <p id="section-5.4-2.2.1">HTTP alternative services allow a server to direct subsequent requests
+to another endpoint.<a href="#section-5.4-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-5.4-2.3">
+            <p id="section-5.4-2.3.1">A DNS-based service can answer from an anycast address and direct
+clients to unicast addresses for the bulk of their traffic.<a href="#section-5.4-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-5.4-3">Moving flows off anycast gives up some of anycast's benefits, notably
+resilience to denial-of-service attack and economy of address space, for
+the flows concerned.<a href="#section-5.4-3" class="pilcrow">¶</a></p>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-5.4-4.1">
+            <p id="section-5.4-4.1.1">Help wanted: experience with preferred_address in deployment, and
+discussion of server-initiated migration beyond the handshake.<a href="#section-5.4-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="measure">
+<section id="section-6">
+      <h2 id="name-measuring-disruption">
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-measuring-disruption" class="section-name selfRef">Measuring Disruption</a>
+      </h2>
+<p id="section-6-1"><span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> recommended monitoring service availability from probes
+distributed across the routing system, recording the identity of the
+node answering each request, and monitoring the routing system itself.
+That advice is retained. Reachability alone, however, does not reveal
+whether flows are being disrupted.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<div id="catchment-stability">
+<section id="section-6.1">
+        <h3 id="name-catchment-stability">
+<a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-catchment-stability" class="section-name selfRef">Catchment Stability</a>
+        </h3>
+<p id="section-6.1-1">Operators <span class="bcp14">SHOULD</span> measure how often sources move between catchments, not
+only whether the service is reachable. Useful techniques include:<a href="#section-6.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.1-2.1">
+            <p id="section-6.1-2.1.1">active probing from distributed vantage points such as <span>[<a href="#RIPE-ATLAS" class="cite xref">RIPE-ATLAS</a>]</span>,
+recording the node that answers each probe over time;<a href="#section-6.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.1-2.2">
+            <p id="section-6.1-2.2.1">mapping catchments from the service side, by sending probes from the
+anycast address to many destinations and observing which node
+receives each reply <span>[<a href="#VERFPLOETER" class="cite xref">VERFPLOETER</a>]</span>; and<a href="#section-6.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.1-2.3">
+            <p id="section-6.1-2.3.1">observing BGP from public route collectors and from the operator's own
+sessions.<a href="#section-6.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-6.1-3">Sources whose node changes frequently lie near the boundary between
+catchments; the
+proportion of traffic from such sources is a direct measure of exposure
+to flow disruption.<a href="#section-6.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="flow-signals">
+<section id="section-6.2">
+        <h3 id="name-flow-level-signals-at-the-n">
+<a href="#section-6.2" class="section-number selfRef">6.2. </a><a href="#name-flow-level-signals-at-the-n" class="section-name selfRef">Flow-Level Signals at the Node</a>
+        </h3>
+<p id="section-6.2-1">Each node can observe the arrival of flows it does not own. Useful
+signals include:<a href="#section-6.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.2-2.1">
+            <p id="section-6.2-2.1.1">packets for unknown TCP connections, and the RSTs sent in response;<a href="#section-6.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.2">
+            <p id="section-6.2-2.2.1">QUIC packets with unknown connection IDs, and the stateless resets
+sent in response;<a href="#section-6.2-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.3">
+            <p id="section-6.2-2.3.1">where steering is deployed (<a href="#steering" class="auto internal xref">Section 7.1</a>), the rate at which packets
+are forwarded to another node; and<a href="#section-6.2-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-6.2-2.4">
+            <p id="section-6.2-2.4.1">for egress anycast, the rate at which replies arrive at a node other
+than the one that sent the request.<a href="#section-6.2-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-6.2-3">These are the direct evidence of catchment shifts affecting live traffic.<a href="#section-6.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="correlation">
+<section id="section-6.3">
+        <h3 id="name-correlation">
+<a href="#section-6.3" class="section-number selfRef">6.3. </a><a href="#name-correlation" class="section-name selfRef">Correlation</a>
+        </h3>
+<p id="section-6.3-1">Flow-level signals become far more useful when correlated with routing
+events, node withdrawals and draining. Correlation allows operators to
+distinguish disruption caused by routing from faults in the application,
+and to quantify the cost of each kind of routing event.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-6.3-2.1">
+            <p id="section-6.3-2.1.1">Help wanted: operator experience of correlating flow-level signals
+with routing events, and any published data on flows disrupted per
+event.<a href="#section-6.3-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="node-identification">
+<section id="section-6.4">
+        <h3 id="name-node-identification">
+<a href="#section-6.4" class="section-number selfRef">6.4. </a><a href="#name-node-identification" class="section-name selfRef">Node Identification</a>
+        </h3>
+<p id="section-6.4-1">Troubleshooting is greatly facilitated if mechanisms to determine the
+identity of the node serving a request are designed into the protocol.
+Examples include the NSID option in the DNS <span>[<a href="#RFC5001" class="cite xref">RFC5001</a>]</span>, response
+headers that identify the serving node in HTTP, and the hostname in an
+SMTP greeting. Provision of such in-band mechanisms for node
+identification is strongly recommended for services distributed using
+anycast. Node identification also allows clients and probes to observe
+catchment shifts directly.<a href="#section-6.4-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="repair">
+<section id="section-7">
+      <h2 id="name-repairing-disrupted-flows">
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-repairing-disrupted-flows" class="section-name selfRef">Repairing Disrupted Flows</a>
+      </h2>
+<p id="section-7-1">When a packet arrives at a node that does not hold its flow's state,
+the flow can still be saved if the receiving node can work out which
+node does hold the state and forward the packet there. The approaches
+below differ in how that information is obtained.<a href="#section-7-1" class="pilcrow">¶</a></p>
+<div id="steering">
+<section id="section-7.1">
+        <h3 id="name-inter-node-steering">
+<a href="#section-7.1" class="section-number selfRef">7.1. </a><a href="#name-inter-node-steering" class="section-name selfRef">Inter-Node Steering</a>
+        </h3>
+<p id="section-7.1-1">A node that receives a packet for a flow it does not own forwards the
+packet to the node that does. The owner is identified using connection
+tracking, consistent hashing over the flow's addresses and ports, or
+both, and the packet is typically encapsulated for transport between
+nodes. This is the approach described as "stabilised anycast" in
+<span>[<a href="#SRE-WORKBOOK" class="cite xref">SRE-WORKBOOK</a>]</span>.<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+<p id="section-7.1-2">Steering requires:<a href="#section-7.1-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-7.1-3.1">
+            <p id="section-7.1-3.1.1">a path between nodes that does not itself depend on the anycast
+routes, with sufficient capacity for the steered traffic;<a href="#section-7.1-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.1-3.2">
+            <p id="section-7.1-3.2.1">a shared or deterministic view of which node owns each flow;<a href="#section-7.1-3.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.1-3.3">
+            <p id="section-7.1-3.3.1">MTU headroom for encapsulation, or a means to avoid fragmentation;
+and<a href="#section-7.1-3.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-7.1-3.4">
+            <p id="section-7.1-3.4.1">a defined behaviour when the owning node is no longer available.<a href="#section-7.1-3.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-7.1-4">Steering deliberately couples nodes that <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> recommended keeping
+autonomous (<a href="#node-autonomy" class="auto internal xref">Section 9.11</a>).<a href="#section-7.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="port-ownership">
+<section id="section-7.2">
+        <h3 id="name-ownership-in-the-transport-">
+<a href="#section-7.2" class="section-number selfRef">7.2. </a><a href="#name-ownership-in-the-transport-" class="section-name selfRef">Ownership in the Transport Tuple</a>
+        </h3>
+<p id="section-7.2-1">Where many servers or nodes share one address, the layer-4 port space
+of that address can be divided between them, so that the destination
+port of a returning packet identifies the owner. A packet arriving at
+the wrong node can then be steered by inspection of its header, without
+per-flow state. This is the approach described as "soft-unicast" in
+<span>[<a href="#SOFT-UNICAST" class="cite xref">SOFT-UNICAST</a>]</span>, where it is used principally for egress
+(<a href="#egress" class="auto internal xref">Section 8</a>).<a href="#section-7.2-1" class="pilcrow">¶</a></p>
+<p id="section-7.2-2">Considerations include the per-server port budget and the risk of port
+exhaustion; interaction with carrier-grade NAT and stateful firewalls
+on the path; and the handling of ICMP errors, which carry the original
+header inside their payload and need the same steering.<a href="#section-7.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="quic-lb">
+<section id="section-7.3">
+        <h3 id="name-ownership-in-the-protocol">
+<a href="#section-7.3" class="section-number selfRef">7.3. </a><a href="#name-ownership-in-the-protocol" class="section-name selfRef">Ownership in the Protocol</a>
+        </h3>
+<p id="section-7.3-1">QUIC connection IDs are chosen by the server. <span>[<a href="#I-D.ietf-quic-load-balancers" class="cite xref">I-D.ietf-quic-load-balancers</a>]</span>
+specifies how a server ID can be encoded in each connection ID it issues,
+optionally encrypted, so that any load balancer or node with the
+configuration can route a packet to the server that owns the
+connection, even after the client's address has changed.<a href="#section-7.3-1" class="pilcrow">¶</a></p>
+<p id="section-7.3-2">Server IDs <span class="bcp14">SHOULD</span> be encrypted. Exposing server mappings in connection
+IDs allows observers to link connections and to target individual
+servers (<span><a href="https://rfc-editor.org/rfc/rfc9312#section-2.6" class="relref">Section 2.6</a> of [<a href="#RFC9312" class="cite xref">RFC9312</a>]</span>).<a href="#section-7.3-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="choosing-a-combination">
+<section id="section-7.4">
+        <h3 id="name-choosing-a-combination">
+<a href="#section-7.4" class="section-number selfRef">7.4. </a><a href="#name-choosing-a-combination" class="section-name selfRef">Choosing a Combination</a>
+        </h3>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-7.4-1.1">
+            <p id="section-7.4-1.1.1">Help wanted: a table relating protocols (UDP request/response, TCP,
+TLS, QUIC) and deployment scale to the anticipate, measure and repair
+techniques that suit them. For small operators the honest answer may
+be that anticipation and measurement are sufficient and that the
+coupling required for repair is not worthwhile.<a href="#section-7.4-1.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="egress">
+<section id="section-8">
+      <h2 id="name-anycast-as-a-source-address">
+<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-anycast-as-a-source-address" class="section-name selfRef">Anycast as a Source Address</a>
+      </h2>
+<p id="section-8-1">Operators increasingly originate outbound traffic from anycast
+addresses, to conserve IPv4 address space, to present a small and stable
+set of egress addresses for allow-listing, and to manage the reputation
+and apparent location of their egress traffic.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-2">The central problem is return-path affinity. Replies are routed to the
+node nearest the remote peer, which in general is not the node that
+sent the request. Egress anycast therefore depends on repair: either
+inter-node steering (<a href="#steering" class="auto internal xref">Section 7.1</a>) or division of the port space
+between nodes (<a href="#port-ownership" class="auto internal xref">Section 7.2</a>).<a href="#section-8-2" class="pilcrow">¶</a></p>
+<p id="section-8-3">Egress anycast also has effects outside the operator's network:<a href="#section-8-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-8-4.1">
+          <p id="section-8-4.1.1">geolocation databases may associate the address with a location that
+does not match the node actually in use;<a href="#section-8-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-8-4.2">
+          <p id="section-8-4.2.1">rate limiters and abuse-detection systems at the remote end see many
+users behind one address, and one user's abuse can affect the
+reputation of all; and<a href="#section-8-4.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-8-4.3">
+          <p id="section-8-4.3.1">strict reverse-path forwarding checks and stateful devices near the
+remote peer may drop traffic whose path is asymmetric.<a href="#section-8-4.3.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-8-5.1">
+          <p id="section-8-5.1.1">Help wanted: guidance from operators of egress anycast deployments,
+particularly on ICMP handling and on the treatment of port
+exhaustion.<a href="#section-8-5.1.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+</section>
+</div>
+<div id="design">
+<section id="section-9">
+      <h2 id="name-design-and-routing-consider">
+<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-design-and-routing-consider" class="section-name selfRef">Design and Routing Considerations</a>
+      </h2>
+<div id="placement">
+<section id="section-9.1">
+        <h3 id="name-node-placement-and-customer">
+<a href="#section-9.1" class="section-number selfRef">9.1. </a><a href="#name-node-placement-and-customer" class="section-name selfRef">Node Placement and Customer Cones</a>
+        </h3>
+<p id="section-9.1-1">Decisions as to where Anycast Nodes should be placed depend on the goals
+of the service, the likely traffic, the potential for flash crowds or
+denial-of-service traffic, the stability of the local routing system,
+and the failure modes with respect to node failure or local routing
+system failure.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
+<p id="section-9.1-2">Catchments are shaped by commercial relationships before geography.
+Most networks prefer routes learned from customers over routes learned
+from peers, and both over routes learned from providers. A node
+announced to a transit provider therefore attracts that provider's
+entire customer cone, wherever those customers are located; a node
+announced only to peers attracts only those peers' cones. Node
+placement is as much a choice of which providers to buy from, and so
+which customer cones to sit in, as a choice of locations. Tools such
+as <span>[<a href="#ASRANK" class="cite xref">ASRANK</a>]</span> help in understanding provider cones. Announcing to the
+same tier of provider at every node makes AS_PATH length the dominant
+factor in node selection <span>[<a href="#ZHANG-THESIS" class="cite xref">ZHANG-THESIS</a>]</span>, and catchments can be
+predicted before deployment <span>[<a href="#ANYOPT" class="cite xref">ANYOPT</a>]</span>. <span>[<a href="#PARETO" class="cite xref">PARETO</a>]</span> discusses the
+trade-offs between control, availability and stability that any
+approach entails.<a href="#section-9.1-2" class="pilcrow">¶</a></p>
+<p id="section-9.1-3">Operators <span class="bcp14">SHOULD</span> plan capacity on the assumption that a node's catchment
+may land on its neighbours when it is withdrawn.<a href="#section-9.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="routing-systems">
+<section id="section-9.2">
+        <h3 id="name-routing-systems">
+<a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-routing-systems" class="section-name selfRef">Routing Systems</a>
+        </h3>
+<div id="anycast-within-an-igp">
+<section id="section-9.2.1">
+          <h4 id="name-anycast-within-an-igp">
+<a href="#section-9.2.1" class="section-number selfRef">9.2.1. </a><a href="#name-anycast-within-an-igp" class="section-name selfRef">Anycast within an IGP</a>
+          </h4>
+<p id="section-9.2.1-1">Anycast within an IGP is commonly used to place services close to
+users, to provide automatic fail-over, and to keep traffic off
+wide-area links. The routing system is typically under the control of
+the operator of the service, so the relationship between flow lifetimes
+and routing stability is likely to be well understood. An IGP will
+generally accept host routes, so no covering prefix is needed. By
+reducing the scope of the IGP to the hosts providing service and their
+gateway routers, the technique can be used to build server clusters;
+the same principle underlies anycast to fleets of layer-4 load
+balancers in data centres.<a href="#section-9.2.1-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="anycast-within-the-global-internet">
+<section id="section-9.2.2">
+          <h4 id="name-anycast-within-the-global-i">
+<a href="#section-9.2.2" class="section-number selfRef">9.2.2. </a><a href="#name-anycast-within-the-global-i" class="section-name selfRef">Anycast within the Global Internet</a>
+          </h4>
+<p id="section-9.2.2-1">Service Addresses anycast across the global Internet differ in two
+principal respects: the routing system is, in general, controlled by
+other people, and BGP and commonly-accepted practices in its deployment
+impose additional constraints, described in the following sections.<a href="#section-9.2.2-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="signalling-service-availability">
+<section id="section-9.3">
+        <h3 id="name-signalling-service-availabi">
+<a href="#section-9.3" class="section-number selfRef">9.3. </a><a href="#name-signalling-service-availabi" class="section-name selfRef">Signalling Service Availability</a>
+        </h3>
+<p id="section-9.3-1">Since a node must be ready to accept requests before they arrive, a
+coupling between the routing information and the availability of the
+service at that node is desirable. Where a route corresponds to a single
+service, availability of the service can trigger advertisement of the
+route and non-availability can trigger its withdrawal; this is commonly
+achieved by running a routing protocol implementation on the server
+itself, driven by health checks. Where a route covers several services,
+see <a href="#multi-service" class="auto internal xref">Section 9.12</a>.<a href="#section-9.3-1" class="pilcrow">¶</a></p>
+<p id="section-9.3-2">Rapid oscillation between advertisement and withdrawal causes
+operational problems. Nodes <span class="bcp14">SHOULD</span> be configured so that rapid
+oscillations are avoided, for example by imposing a minimum delay after
+withdrawal before re-advertisement (<a href="#route-flap-damping" class="auto internal xref">Section 9.5</a>). Planned
+withdrawal <span class="bcp14">SHOULD</span> be preceded by draining (<a href="#draining" class="auto internal xref">Section 5.2</a>).<a href="#section-9.3-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="covering-prefix">
+<section id="section-9.4">
+        <h3 id="name-covering-prefix">
+<a href="#section-9.4" class="section-number selfRef">9.4. </a><a href="#name-covering-prefix" class="section-name selfRef">Covering Prefix</a>
+        </h3>
+<p id="section-9.4-1">In the global Internet it is not possible, in general, to propagate a
+host route with confidence that it will be accepted throughout the
+network. It is necessary instead to propagate a covering route that is
+short enough to pass commonly-deployed import policies. For IPv4 this is
+in practice a /24; for IPv6, a /48.<a href="#section-9.4-1" class="pilcrow">¶</a></p>
+<p id="section-9.4-2">Where multiple Service Addresses are covered by the same route, the
+coupling between the route and the availability of individual services
+is lost (<a href="#multi-service" class="auto internal xref">Section 9.12</a>).<a href="#section-9.4-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="route-flap-damping">
+<section id="section-9.5">
+        <h3 id="name-route-flap-damping">
+<a href="#section-9.5" class="section-number selfRef">9.5. </a><a href="#name-route-flap-damping" class="section-name selfRef">Route Flap Damping</a>
+        </h3>
+<p id="section-9.5-1">Route flap damping <span>[<a href="#RFC2439" class="cite xref">RFC2439</a>]</span> suppresses routes that change frequently.
+<span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> was concerned that instability at one Anycast Node could
+cause routes from other, stable nodes to be suppressed.<a href="#section-9.5-1" class="pilcrow">¶</a></p>
+<p id="section-9.5-2">Damping state is kept per route per neighbour, not per prefix; it is
+paths, not prefixes, that are damped. Instability at one node is seen by
+a damping router only where that node's route is, or briefly becomes,
+the best path offered by the router's neighbour, typically during path
+exploration after a withdrawal. This is no worse than the path
+exploration that follows a withdrawal from any heavily multihomed
+network, which is what an anycast service looks like to the routing
+system. No anycast-specific damping practice is therefore required:
+operators should treat the service prefix as a multihomed prefix and
+follow ordinary damping guidance <span>[<a href="#RFC7196" class="cite xref">RFC7196</a>]</span> <span>[<a href="#RFC7454" class="cite xref">RFC7454</a>]</span>.<a href="#section-9.5-2" class="pilcrow">¶</a></p>
+<p id="section-9.5-3">Damping is, however, more widely deployed than was once believed.
+Measurement has found it in use at 8% or more of autonomous systems
+studied, including Tier 1 networks, with around 60% of those using
+obsolete vendor default parameters <span>[<a href="#RFD-BEACONS" class="cite xref">RFD-BEACONS</a>]</span> <span>[<a href="#RFD-WILD" class="cite xref">RFD-WILD</a>]</span>. Under
+such parameters a small number of withdraw-and-restore cycles can
+suppress a node's route for up to an hour. Operators <span class="bcp14">SHOULD</span> assume that
+damping with poor parameters exists somewhere on the paths to their
+nodes, and <span class="bcp14">SHOULD</span>:<a href="#section-9.5-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-9.5-4.1">
+            <p id="section-9.5-4.1.1">limit the rate at which the announcements of each node change;<a href="#section-9.5-4.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-9.5-4.2">
+            <p id="section-9.5-4.2.1">prefer a single change of preference to repeated withdrawals,
+particularly while draining a node and during denial-of-service
+response (<a href="#dos" class="auto internal xref">Section 12</a>);
+and<a href="#section-9.5-4.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-9.5-4.3">
+            <p id="section-9.5-4.3.1">measure where damping applies to their own prefixes.<a href="#section-9.5-4.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="reverse-path-forwarding-checks">
+<section id="section-9.6">
+        <h3 id="name-reverse-path-forwarding-che">
+<a href="#section-9.6" class="section-number selfRef">9.6. </a><a href="#name-reverse-path-forwarding-che" class="section-name selfRef">Reverse Path Forwarding Checks</a>
+        </h3>
+<p id="section-9.6-1">A collection of Anycast Nodes is largely indistinguishable from a
+multihomed site to the routing system. Strict-mode reverse path
+forwarding checks can drop legitimate traffic from multihomed sites
+<span>[<a href="#RFC3704" class="cite xref">RFC3704</a>]</span>, and the same risk applies to Anycast Nodes, even if
+individual nodes are not multihomed. Each Anycast Node should be treated
+as a multihomed network, and the recommendations of <span>[<a href="#RFC3704" class="cite xref">RFC3704</a>]</span> heeded.
+Egress anycast (<a href="#egress" class="auto internal xref">Section 8</a>) makes this consideration apply to the remote
+peers of a service as well as to its own neighbours.<a href="#section-9.6-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="propagation-scope">
+<section id="section-9.7">
+        <h3 id="name-propagation-scope">
+<a href="#section-9.7" class="section-number selfRef">9.7. </a><a href="#name-propagation-scope" class="section-name selfRef">Propagation Scope</a>
+        </h3>
+<p id="section-9.7-1">Local Nodes provide service to a limited region and are deliberately
+not visible to the whole Internet, for example to serve a region with
+rich internal connectivity but unreliable or expensive external
+connectivity. Local Nodes advertise covering routes in such a way that
+their propagation is restricted, using communities such as NO_EXPORT
+<span>[<a href="#RFC1997" class="cite xref">RFC1997</a>]</span>, the Only to Customer attribute <span>[<a href="#RFC9234" class="cite xref">RFC9234</a>]</span>, or peering
+rather than transit import policies.<a href="#section-9.7-1" class="pilcrow">¶</a></p>
+<p id="section-9.7-2">Propagation should require the presence of explicit attributes rather
+than rely on implicit default policy. A route leak, in which a route
+propagates beyond its intended scope, can overwhelm a Local Node and
+degrade service network-wide.<a href="#section-9.7-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="other-peoples-networks">
+<section id="section-9.8">
+        <h3 id="name-other-peoples-networks">
+<a href="#section-9.8" class="section-number selfRef">9.8. </a><a href="#name-other-peoples-networks" class="section-name selfRef">Other People's Networks</a>
+        </h3>
+<p id="section-9.8-1">When anycast services are deployed across networks operated by others,
+their reachability depends on routing policies and topology changes
+that are unpredictable and sometimes difficult to identify. Routing
+policies used by Anycast Nodes should be conservative, nodes should be
+provisioned to support loads far above the average, and the service
+should be monitored from many points (<a href="#measure" class="auto internal xref">Section 6</a>).<a href="#section-9.8-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="aggregation-risks">
+<section id="section-9.9">
+        <h3 id="name-aggregation-risks">
+<a href="#section-9.9" class="section-number selfRef">9.9. </a><a href="#name-aggregation-risks" class="section-name selfRef">Aggregation Risks</a>
+        </h3>
+<p id="section-9.9-1">The propagation of a separate route for each anycast service does not
+scale well, and the need for covering prefixes consumes address space.
+Anycast remains a technique for a limited number of services on the
+global Internet, and for networks where aggregation is not a concern.<a href="#section-9.9-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="addressing-and-address-permanence">
+<section id="section-9.10">
+        <h3 id="name-addressing-and-address-perm">
+<a href="#section-9.10" class="section-number selfRef">9.10. </a><a href="#name-addressing-and-address-perm" class="section-name selfRef">Addressing and Address Permanence</a>
+        </h3>
+<p id="section-9.10-1">Service Addresses must be unique within the routing system that connects
+all Anycast Nodes to all possible clients, and must be chosen so that
+corresponding routes will propagate within that routing system. For
+IPv6, anycast addresses are not distinguished from unicast addresses
+<span>[<a href="#RFC4291" class="cite xref">RFC4291</a>]</span>, and the same considerations apply.<a href="#section-9.10-1" class="pilcrow">¶</a></p>
+<p id="section-9.10-2">A Service Address that is widely configured, for example in DNS root
+hints, in the firmware of embedded devices as an NTP server, or in
+software that will never be upgraded, should be treated as permanent.
+Traffic to such addresses continues for decades after any attempt to
+renumber, so the covering route can never usefully be withdrawn, and
+renumbering adds a second address to be defended rather than replacing
+the first.<a href="#section-9.10-2" class="pilcrow">¶</a></p>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-9.10-3.1">
+            <p id="section-9.10-3.1.1">Help wanted: data on residual traffic to renumbered root server
+addresses would make this section concrete.<a href="#section-9.10-3.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="node-autonomy">
+<section id="section-9.11">
+        <h3 id="name-node-autonomy">
+<a href="#section-9.11" class="section-number selfRef">9.11. </a><a href="#name-node-autonomy" class="section-name selfRef">Node Autonomy</a>
+        </h3>
+<p id="section-9.11-1">For a deployment whose goals include reliability through redundancy, it
+is important to minimise the opportunity for a single defect to
+compromise many nodes, or for failure of one node to cascade to others.
+Co-dependencies are avoided by making each node as autonomous as
+possible, by deploying both Global and Local Nodes, and by diversity of
+implementation. These measures pull against operational simplicity, and
+against the coupling between nodes that steering (<a href="#steering" class="auto internal xref">Section 7.1</a>) and
+shared secrets (<a href="#interchangeable" class="auto internal xref">Section 5.3</a>) require. The balance should be
+chosen deliberately.<a href="#section-9.11-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="multi-service">
+<section id="section-9.12">
+        <h3 id="name-multi-service-nodes">
+<a href="#section-9.12" class="section-number selfRef">9.12. </a><a href="#name-multi-service-nodes" class="section-name selfRef">Multi-Service Nodes</a>
+        </h3>
+<p id="section-9.12-1">Where several services share a set of nodes and covering prefixes are
+required, the operator must choose between one covering prefix per
+service (tight coupling of route to service, at a cost in address
+space); one prefix for all services, withdrawn if any service fails
+(pessimistic withdrawal); or one prefix for all services with interior
+connectivity between nodes, so that requests for an unavailable service
+are forwarded to a node where it is available (at a cost in node
+autonomy). The last of these is a special case of steering
+(<a href="#steering" class="auto internal xref">Section 7.1</a>).<a href="#section-9.12-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="routing-security">
+<section id="section-10">
+      <h2 id="name-routing-security-and-origin">
+<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-routing-security-and-origin" class="section-name selfRef">Routing Security and Origin ASNs</a>
+      </h2>
+<div id="roas-for-anycast-prefixes">
+<section id="section-10.1">
+        <h3 id="name-roas-for-anycast-prefixes">
+<a href="#section-10.1" class="section-number selfRef">10.1. </a><a href="#name-roas-for-anycast-prefixes" class="section-name selfRef">ROAs for Anycast Prefixes</a>
+        </h3>
+<p id="section-10.1-1">Operators <span class="bcp14">SHOULD</span> publish Route Origin Authorizations for every prefix
+used to announce anycast Service Addresses. The maxLength of each ROA
+<span class="bcp14">SHOULD</span> match the prefix length actually announced <span>[<a href="#RFC9319" class="cite xref">RFC9319</a>]</span>, so that
+more-specific announcements by others are invalid.<a href="#section-10.1-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="origin-asn">
+<section id="section-10.2">
+        <h3 id="name-choice-of-origin-asn">
+<a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-choice-of-origin-asn" class="section-name selfRef">Choice of Origin ASN</a>
+        </h3>
+<p id="section-10.2-1">Anycast Nodes for a service <span class="bcp14">SHOULD</span> originate the service's routes from a
+single origin ASN. An operator with good reason to use more than one,
+for example because nodes are operated by different organisations,
+<span class="bcp14">SHOULD</span> keep the number small and document the reason.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
+<p id="section-10.2-2">Node identity in the control plane, where required, <span class="bcp14">SHOULD</span> be conveyed
+using BGP communities, such as large communities <span>[<a href="#RFC8092" class="cite xref">RFC8092</a>]</span>, rather
+than by a distinct origin ASN. Node identity in the data plane is
+provided by node identification mechanisms (<a href="#node-identification" class="auto internal xref">Section 6.4</a>).<a href="#section-10.2-2" class="pilcrow">¶</a></p>
+<p id="section-10.2-3">This restores the recommendation of <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>, which advised that
+Anycast Nodes use the same origin AS for their advertisements.<a href="#section-10.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="why-not-6382">
+<section id="section-10.3">
+        <h3 id="name-why-rfc-6382-is-no-longer-b">
+<a href="#section-10.3" class="section-number selfRef">10.3. </a><a href="#name-why-rfc-6382-is-no-longer-b" class="section-name selfRef">Why RFC 6382 Is No Longer Best Current Practice</a>
+        </h3>
+<p id="section-10.3-1"><span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> recommended that each node of a globally anycast service use
+a unique origin ASN, and that monitoring systems treat inconsistent
+origins for such prefixes as normal. In an Internet with widely
+deployed Route Origin Validation that advice provides little benefit at
+some cost:<a href="#section-10.3-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-10.3-2.1">
+            <p id="section-10.3-2.1.1">Route Origin Validation checks the origin, not the location. Every
+per-node ASN is a valid origin everywhere, so a hijacker can forge any
+one of them. <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> itself acknowledged that origin-based
+detection catches only accidental re-origination.<a href="#section-10.3-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-10.3-2.2">
+            <p id="section-10.3-2.2.1">Treating many origins for a prefix as normal suppresses exactly the
+alarm that a forged-origin hijack would raise.<a href="#section-10.3-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-10.3-2.3">
+            <p id="section-10.3-2.3.1">Each origin requires its own ROA for every prefix, multiplying the
+objects that must be kept correct, often across organisational
+boundaries.<a href="#section-10.3-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-10.3-2.4">
+            <p id="section-10.3-2.4.1">The scarcity of 16-bit ASNs that motivated special allocation policy
+no longer applies.<a href="#section-10.3-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-10.3-2.5">
+            <p id="section-10.3-2.5.1">The troubleshooting and attribution goals of <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> are better met
+by communities, catchment measurement (<a href="#catchment-stability" class="auto internal xref">Section 6.1</a>) and
+in-band node identification (<a href="#node-identification" class="auto internal xref">Section 6.4</a>).<a href="#section-10.3-2.5.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="what-rfc-6382-got-right">
+<section id="section-10.4">
+        <h3 id="name-what-rfc-6382-got-right">
+<a href="#section-10.4" class="section-number selfRef">10.4. </a><a href="#name-what-rfc-6382-got-right" class="section-name selfRef">What RFC 6382 Got Right</a>
+        </h3>
+<p id="section-10.4-1">Per-node origins limit the impact of an error in a single ROA to a
+single node, and AS path verification <span>[<a href="#I-D.ietf-sidrops-aspa-verification" class="cite xref">I-D.ietf-sidrops-aspa-verification</a>]</span>
+may be more precise when each node's providers are declared separately.<a href="#section-10.4-1" class="pilcrow">¶</a></p>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-10.4-2.1">
+            <p id="section-10.4-2.1.1">Help wanted: guidance on obtaining these benefits with a single origin
+ASN, or a frank statement of the trade-off.<a href="#section-10.4-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+<div id="hijack-detection">
+<section id="section-10.5">
+        <h3 id="name-hijack-detection">
+<a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-hijack-detection" class="section-name selfRef">Hijack Detection</a>
+        </h3>
+<p id="section-10.5-1">A hijack of an anycast prefix looks much like an additional node.
+Catchment measurement (<a href="#catchment-stability" class="auto internal xref">Section 6.1</a>) and node identification
+(<a href="#node-identification" class="auto internal xref">Section 6.4</a>) reveal catchments served by nodes the operator
+does not recognise, and so double as hijack detection.<a href="#section-10.5-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="operations">
+<section id="section-11">
+      <h2 id="name-operations">
+<a href="#section-11" class="section-number selfRef">11. </a><a href="#name-operations" class="section-name selfRef">Operations</a>
+      </h2>
+<div id="capacity-planning">
+<section id="section-11.1">
+        <h3 id="name-capacity-planning">
+<a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-capacity-planning" class="section-name selfRef">Capacity Planning</a>
+        </h3>
+<p id="section-11.1-1">When a node is withdrawn or fails, its catchment moves to neighbouring
+nodes. Operators should know where each node's catchment will land and
+ensure the receiving nodes can absorb it, including during
+denial-of-service attack.<a href="#section-11.1-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="icmp">
+<section id="section-11.2">
+        <h3 id="name-icmp">
+<a href="#section-11.2" class="section-number selfRef">11.2. </a><a href="#name-icmp" class="section-name selfRef">ICMP</a>
+        </h3>
+<p id="section-11.2-1">ICMP errors, including Packet Too Big messages that path MTU discovery
+depends on, are addressed to the Service Address and may be delivered
+to a node other than the one that sent the packet that provoked them.
+<span>[<a href="#RFC7690" class="cite xref">RFC7690</a>]</span> describes the problem and mitigations in the context of
+equal-cost multipath. Steering (<a href="#steering" class="auto internal xref">Section 7.1</a>, <a href="#port-ownership" class="auto internal xref">Section 7.2</a>)
+should be applied to ICMP errors using the header they quote.<a href="#section-11.2-1" class="pilcrow">¶</a></p>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-11.2-2.1">
+            <p id="section-11.2-2.1.1">Help wanted: operational experience of ICMP handling in anycast and
+egress anycast deployments.<a href="#section-11.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="dos">
+<section id="section-12">
+      <h2 id="name-anycast-and-denial-of-servi">
+<a href="#section-12" class="section-number selfRef">12. </a><a href="#name-anycast-and-denial-of-servi" class="section-name selfRef">Anycast and Denial of Service</a>
+      </h2>
+<p id="section-12-1"><span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> described two ways in which anycast mitigates
+denial-of-service attack: a node can sink attack traffic from within its
+catchment, protecting other nodes, and the task of separating attack
+from legitimate traffic is distributed across all nodes. Both remain
+true. Anycast also offers an operator something more: a distributed
+vantage point.<a href="#section-12-1" class="pilcrow">¶</a></p>
+<div id="a-distributed-vantage-point">
+<section id="section-12.1">
+        <h3 id="name-a-distributed-vantage-point">
+<a href="#section-12.1" class="section-number selfRef">12.1. </a><a href="#name-a-distributed-vantage-point" class="section-name selfRef">A Distributed Vantage Point</a>
+        </h3>
+<p id="section-12.1-1">Each node sees only its own catchment's share of an attack. Comparing
+what nodes see reveals properties of the attack that no single site can
+observe.<a href="#section-12.1-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="characterising-sources">
+<section id="section-12.2">
+        <h3 id="name-characterising-sources">
+<a href="#section-12.2" class="section-number selfRef">12.2. </a><a href="#name-characterising-sources" class="section-name selfRef">Characterising Sources</a>
+        </h3>
+<p id="section-12.2-1">A real host lies in exactly one catchment at a time. A source address
+that appears at many nodes simultaneously is therefore spoofed, or
+shared by many hosts. Conversely, traffic claiming one source but seen at
+several nodes with consistent per-node characteristics, such as
+remaining hop counts, suggests several real senders. Using anycast
+amplification honeypots in this way, <span>[<a href="#SPOOFERS" class="cite xref">SPOOFERS</a>]</span> estimated that at least
+21% of reflection attacks studied originated from more than one network
+location.<a href="#section-12.2-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="locating-spoofed-senders">
+<section id="section-12.3">
+        <h3 id="name-locating-spoofed-senders">
+<a href="#section-12.3" class="section-number selfRef">12.3. </a><a href="#name-locating-spoofed-senders" class="section-name selfRef">Locating Spoofed Senders</a>
+        </h3>
+<p id="section-12.3-1">The node at which spoofed traffic arrives indicates the catchment in
+which the real sender lies. Deliberately shifting catchments, by
+prepending or withdrawing at selected nodes, and observing where the
+traffic moves, narrows that location further.<a href="#section-12.3-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sizing-an-attack">
+<section id="section-12.4">
+        <h3 id="name-sizing-an-attack">
+<a href="#section-12.4" class="section-number selfRef">12.4. </a><a href="#name-sizing-an-attack" class="section-name selfRef">Sizing an Attack</a>
+        </h3>
+<p id="section-12.4-1">Aggregating per-node measurements gives a better estimate of the volume
+of an attack than any one site can, including sites whose links are
+saturated and so under-report.<a href="#section-12.4-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="response-playbooks">
+<section id="section-12.5">
+        <h3 id="name-response-playbooks">
+<a href="#section-12.5" class="section-number selfRef">12.5. </a><a href="#name-response-playbooks" class="section-name selfRef">Response Playbooks</a>
+        </h3>
+<p id="section-12.5-1">During an attack an operator can absorb traffic across all nodes,
+concentrate it on sacrificial nodes so that others remain available, or
+move it to nodes with spare capacity. These responses rely on routing
+controls that should be prepared and tested in advance; the routing
+policies of a deployment can rule some of them out <span>[<a href="#ANYCAST-AGILITY" class="cite xref">ANYCAST-AGILITY</a>]</span>.<a href="#section-12.5-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="interaction-with-flow-survivability">
+<section id="section-12.6">
+        <h3 id="name-interaction-with-flow-survi">
+<a href="#section-12.6" class="section-number selfRef">12.6. </a><a href="#name-interaction-with-flow-survi" class="section-name selfRef">Interaction with Flow Survivability</a>
+        </h3>
+<p id="section-12.6-1">Every routing change made to respond to an attack also moves legitimate
+flows, and counts against the route flap damping budget
+(<a href="#route-flap-damping" class="auto internal xref">Section 9.5</a>); a node damped mid-attack is unavailable when it
+is needed most. The anticipation, measurement and repair techniques of
+<a href="#anticipate" class="auto internal xref">Section 5</a>, <a href="#measure" class="auto internal xref">Section 6</a> and <a href="#repair" class="auto internal xref">Section 7</a> are what make aggressive
+response affordable.<a href="#section-12.6-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sharing-observations">
+<section id="section-12.7">
+        <h3 id="name-sharing-observations">
+<a href="#section-12.7" class="section-number selfRef">12.7. </a><a href="#name-sharing-observations" class="section-name selfRef">Sharing Observations</a>
+        </h3>
+<p id="section-12.7-1">Aggregating per-node telemetry requires capacity and attention to the
+privacy of the data concerned. Sharing summarised observations with
+upstream networks and with researchers improves the defence of others.<a href="#section-12.7-1" class="pilcrow">¶</a></p>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="section-12.7-2.1">
+            <p id="section-12.7-2.1.1">Help wanted: operator experience of using anycast telemetry to
+characterise attacks, and guidance on what can safely be shared.<a href="#section-12.7-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="security-considerations">
+<section id="section-13">
+      <h2 id="name-security-considerations">
+<a href="#section-13" class="section-number selfRef">13. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+      </h2>
+<p id="section-13-1">The use of anycast in the mitigation of denial-of-service attack is
+discussed in <a href="#dos" class="auto internal xref">Section 12</a>, and routing security in <a href="#routing-security" class="auto internal xref">Section 10</a>.<a href="#section-13-1" class="pilcrow">¶</a></p>
+<div id="service-compromise">
+<section id="section-13.1">
+        <h3 id="name-service-compromise">
+<a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-service-compromise" class="section-name selfRef">Service Compromise</a>
+        </h3>
+<p id="section-13.1-1">Distributing a service across many nodes increases the burden of
+monitoring and administration, which may reduce the effectiveness of
+host and router security. The benefit of being able to take compromised
+nodes off-line without loss of service can be realised only if there are
+working procedures to do so quickly and reliably.<a href="#section-13.1-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="service-hijacking">
+<section id="section-13.2">
+        <h3 id="name-service-hijacking">
+<a href="#section-13.2" class="section-number selfRef">13.2. </a><a href="#name-service-hijacking" class="section-name selfRef">Service Hijacking</a>
+        </h3>
+<p id="section-13.2-1">An unauthorised party might advertise routes for anycast Service
+Addresses and capture legitimate traffic. A rogue node may be difficult
+to detect, since legitimate nodes are themselves observable in the
+routing system. Protocols with robust authentication and integrity
+protection should be used for anycast services that require them.<a href="#section-13.2-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="new-considerations">
+<section id="section-13.3">
+        <h3 id="name-new-considerations">
+<a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-new-considerations" class="section-name selfRef">New Considerations</a>
+        </h3>
+<ul class="normal">
+<li class="normal" id="section-13.3-1.1">
+            <p id="section-13.3-1.1.1">The paths used to steer packets between nodes are themselves an attack
+surface and should be authenticated and protected.<a href="#section-13.3-1.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.3-1.2">
+            <p id="section-13.3-1.2.1">Server identifiers carried in plaintext in connection IDs or implied
+by port ranges reveal internal topology.<a href="#section-13.3-1.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.3-1.3">
+            <p id="section-13.3-1.3.1">Secrets shared between nodes to make them interchangeable increase the
+impact of the compromise of any one node.<a href="#section-13.3-1.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.3-1.4">
+            <p id="section-13.3-1.4.1">Egress anycast allows the abuse of one user to affect the reputation of
+all users sharing an address, and complicates attribution by remote
+parties.<a href="#section-13.3-1.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.3-1.5">
+            <p id="section-13.3-1.5.1">Anycast services that answer unauthenticated UDP, such as the DNS and
+NTP, can be used as reflectors in amplification attacks.<a href="#section-13.3-1.5.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="iana-considerations">
+<section id="section-14">
+      <h2 id="name-iana-considerations">
+<a href="#section-14" class="section-number selfRef">14. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+      </h2>
+<p id="section-14-1">This document has no IANA actions.<a href="#section-14-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sec-combined-references">
+<section id="section-15">
+      <h2 id="name-references">
+<a href="#section-15" class="section-number selfRef">15. </a><a href="#name-references" class="section-name selfRef">References</a>
+      </h2>
+<div id="sec-normative-references">
+<section id="section-15.1">
+        <h3 id="name-normative-references">
+<a href="#section-15.1" class="section-number selfRef">15.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+        </h3>
+<dl class="references">
+<dt id="RFC2119">[RFC2119]</dt>
+        <dd>
+<span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC4271">[RFC4271]</dt>
+        <dd>
+<span class="refAuthor">Rekhter, Y., Ed.</span>, <span class="refAuthor">Li, T., Ed.</span>, and <span class="refAuthor">S. Hares, Ed.</span>, <span class="refTitle">"A Border Gateway Protocol 4 (BGP-4)"</span>, <span class="seriesInfo">RFC 4271</span>, <span class="seriesInfo">DOI 10.17487/RFC4271</span>, <time datetime="2006-01" class="refDate">January 2006</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc4271">https://www.rfc-editor.org/rfc/rfc4271</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC4291">[RFC4291]</dt>
+        <dd>
+<span class="refAuthor">Hinden, R.</span> and <span class="refAuthor">S. Deering</span>, <span class="refTitle">"IP Version 6 Addressing Architecture"</span>, <span class="seriesInfo">RFC 4291</span>, <span class="seriesInfo">DOI 10.17487/RFC4291</span>, <time datetime="2006-02" class="refDate">February 2006</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc4291">https://www.rfc-editor.org/rfc/rfc4291</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8174">[RFC8174]</dt>
+      <dd>
+<span class="refAuthor">Leiba, B.</span>, <span class="refTitle">"Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 8174</span>, <span class="seriesInfo">DOI 10.17487/RFC8174</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8174">https://www.rfc-editor.org/rfc/rfc8174</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+<div id="sec-informative-references">
+<section id="section-15.2">
+        <h3 id="name-informative-references">
+<a href="#section-15.2" class="section-number selfRef">15.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+        </h3>
+<dl class="references">
+<dt id="ANYCAST-AGILITY">[ANYCAST-AGILITY]</dt>
+        <dd>
+<span class="refAuthor">Rizvi, A.</span>, <span class="refAuthor">Bertholdo, L.</span>, <span class="refAuthor">Ceron, J.</span>, and <span class="refAuthor">J. Heidemann</span>, <span class="refTitle">"Anycast Agility: Network Playbooks to Fight DDoS"</span>, <span class="seriesInfo">31st USENIX Security Symposium (USENIX Security 22)</span>, <time datetime="2022" class="refDate">2022</time>, <span>&lt;<a href="https://www.usenix.org/conference/usenixsecurity22/presentation/rizvi">https://www.usenix.org/conference/usenixsecurity22/presentation/rizvi</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="ANYOPT">[ANYOPT]</dt>
+        <dd>
+<span class="refAuthor">Zhang, X.</span>, <span class="refAuthor">Sen, T.</span>, <span class="refAuthor">Zhang, Z.</span>, <span class="refAuthor">April, T.</span>, <span class="refAuthor">Chandrasekaran, B.</span>, <span class="refAuthor">Choffnes, D.</span>, <span class="refAuthor">Maggs, B.</span>, <span class="refAuthor">Shen, H.</span>, <span class="refAuthor">Sitaraman, R.</span>, and <span class="refAuthor">X. Yang</span>, <span class="refTitle">"AnyOpt: Predicting and Optimizing IP Anycast Performance"</span>, <span class="seriesInfo">Proceedings of ACM SIGCOMM 2021 </span>, <span class="seriesInfo">DOI 10.1145/3452296.3472935</span>, <time datetime="2021" class="refDate">2021</time>, <span>&lt;<a href="https://doi.org/10.1145/3452296.3472935">https://doi.org/10.1145/3452296.3472935</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="ASRANK">[ASRANK]</dt>
+        <dd>
+<span class="refAuthor">CAIDA</span>, <span class="refTitle">"AS Rank"</span>, <span>n.d.</span>, <span>&lt;<a href="https://asrank.caida.org/">https://asrank.caida.org/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="I-D.ietf-quic-load-balancers">[I-D.ietf-quic-load-balancers]</dt>
+        <dd>
+<span class="refAuthor">Duke, M.</span>, <span class="refAuthor">Banks, N.</span>, and <span class="refAuthor">C. Huitema</span>, <span class="refTitle">"QUIC-LB: Generating Routable QUIC Connection IDs"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-quic-load-balancers-22</span>, <time datetime="2026-10-23" class="refDate">23 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-quic-load-balancers-22">https://datatracker.ietf.org/doc/html/draft-ietf-quic-load-balancers-22</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="I-D.ietf-sidrops-aspa-verification">[I-D.ietf-sidrops-aspa-verification]</dt>
+        <dd>
+<span class="refAuthor">Azimov, A.</span>, <span class="refAuthor">Bogomazov, E.</span>, <span class="refAuthor">Bush, R.</span>, <span class="refAuthor">Patel, K.</span>, <span class="refAuthor">Snijders, J.</span>, and <span class="refAuthor">K. Sriram</span>, <span class="refTitle">"BGP AS_PATH Validation Based on Autonomous System Provider Authorization (ASPA) Objects"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-sidrops-aspa-verification-34</span>, <time datetime="2026-12-17" class="refDate">17 December 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-aspa-verification-34">https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-aspa-verification-34</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="MAGLEV">[MAGLEV]</dt>
+        <dd>
+<span class="refAuthor">Eisenbud, D.</span>, <span class="refAuthor">Yi, C.</span>, <span class="refAuthor">Contavalli, C.</span>, <span class="refAuthor">Smith, C.</span>, <span class="refAuthor">Kononov, R.</span>, <span class="refAuthor">Mann-Hielscher, E.</span>, <span class="refAuthor">Cilingiroglu, A.</span>, <span class="refAuthor">Cheyney, B.</span>, <span class="refAuthor">Shang, W.</span>, and <span class="refAuthor">J. Hosein</span>, <span class="refTitle">"Maglev: A Fast and Reliable Software Network Load Balancer"</span>, <span class="seriesInfo">13th USENIX Symposium on Networked Systems Design and Implementation (NSDI 16)</span>, <time datetime="2016" class="refDate">2016</time>. </dd>
+<dd class="break"></dd>
+<dt id="PARETO">[PARETO]</dt>
+        <dd>
+<span class="refAuthor">Zhu, J.</span>, <span class="refAuthor">Koch, T.</span>, <span class="refAuthor">Mammadov, I.</span>, <span class="refAuthor">Yu, S.</span>, <span class="refAuthor">Vermeulen, K.</span>, <span class="refAuthor">Calder, M.</span>, <span class="refAuthor">Cunha, I.</span>, and <span class="refAuthor">E. Katz-Bassett</span>, <span class="refTitle">"The New (Pareto) Frontier of Cloud Routing: High Availability, Precise Control, or Configuration Stability - Choose Two"</span>, <span class="seriesInfo">Proceedings of the ACM on Networking vol. 3, CoNEXT4</span>, <span class="seriesInfo">DOI 10.1145/3768975</span>, <time datetime="2025-11" class="refDate">November 2025</time>, <span>&lt;<a href="https://doi.org/10.1145/3768975">https://doi.org/10.1145/3768975</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC1546">[RFC1546]</dt>
+        <dd>
+<span class="refAuthor">Partridge, C.</span>, <span class="refAuthor">Mendez, T.</span>, and <span class="refAuthor">W. Milliken</span>, <span class="refTitle">"Host Anycasting Service"</span>, <span class="seriesInfo">RFC 1546</span>, <span class="seriesInfo">DOI 10.17487/RFC1546</span>, <time datetime="1993-11" class="refDate">November 1993</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc1546">https://www.rfc-editor.org/rfc/rfc1546</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC1997">[RFC1997]</dt>
+        <dd>
+<span class="refAuthor">Chandra, R.</span>, <span class="refAuthor">Traina, P.</span>, and <span class="refAuthor">T. Li</span>, <span class="refTitle">"BGP Communities Attribute"</span>, <span class="seriesInfo">RFC 1997</span>, <span class="seriesInfo">DOI 10.17487/RFC1997</span>, <time datetime="1996-08" class="refDate">August 1996</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc1997">https://www.rfc-editor.org/rfc/rfc1997</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC2439">[RFC2439]</dt>
+        <dd>
+<span class="refAuthor">Villamizar, C.</span>, <span class="refAuthor">Chandra, R.</span>, and <span class="refAuthor">R. Govindan</span>, <span class="refTitle">"BGP Route Flap Damping"</span>, <span class="seriesInfo">RFC 2439</span>, <span class="seriesInfo">DOI 10.17487/RFC2439</span>, <time datetime="1998-11" class="refDate">November 1998</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2439">https://www.rfc-editor.org/rfc/rfc2439</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC2992">[RFC2992]</dt>
+        <dd>
+<span class="refAuthor">Hopps, C.</span>, <span class="refTitle">"Analysis of an Equal-Cost Multi-Path Algorithm"</span>, <span class="seriesInfo">RFC 2992</span>, <span class="seriesInfo">DOI 10.17487/RFC2992</span>, <time datetime="2000-11" class="refDate">November 2000</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2992">https://www.rfc-editor.org/rfc/rfc2992</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC3704">[RFC3704]</dt>
+        <dd>
+<span class="refAuthor">Baker, F.</span> and <span class="refAuthor">P. Savola</span>, <span class="refTitle">"Ingress Filtering for Multihomed Networks"</span>, <span class="seriesInfo">BCP 84</span>, <span class="seriesInfo">RFC 3704</span>, <span class="seriesInfo">DOI 10.17487/RFC3704</span>, <time datetime="2004-03" class="refDate">March 2004</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc3704">https://www.rfc-editor.org/rfc/rfc3704</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC4786">[RFC4786]</dt>
+        <dd>
+<span class="refAuthor">Abley, J.</span> and <span class="refAuthor">K. Lindqvist</span>, <span class="refTitle">"Operation of Anycast Services"</span>, <span class="seriesInfo">BCP 126</span>, <span class="seriesInfo">RFC 4786</span>, <span class="seriesInfo">DOI 10.17487/RFC4786</span>, <time datetime="2006-12" class="refDate">December 2006</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc4786">https://www.rfc-editor.org/rfc/rfc4786</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC5001">[RFC5001]</dt>
+        <dd>
+<span class="refAuthor">Austein, R.</span>, <span class="refTitle">"DNS Name Server Identifier (NSID) Option"</span>, <span class="seriesInfo">RFC 5001</span>, <span class="seriesInfo">DOI 10.17487/RFC5001</span>, <time datetime="2007-08" class="refDate">August 2007</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc5001">https://www.rfc-editor.org/rfc/rfc5001</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6382">[RFC6382]</dt>
+        <dd>
+<span class="refAuthor">McPherson, D.</span>, <span class="refAuthor">Donnelly, R.</span>, and <span class="refAuthor">F. Scalzo</span>, <span class="refTitle">"Unique Origin Autonomous System Numbers (ASNs) per Node for Globally Anycasted Services"</span>, <span class="seriesInfo">BCP 169</span>, <span class="seriesInfo">RFC 6382</span>, <span class="seriesInfo">DOI 10.17487/RFC6382</span>, <time datetime="2011-10" class="refDate">October 2011</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6382">https://www.rfc-editor.org/rfc/rfc6382</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6437">[RFC6437]</dt>
+        <dd>
+<span class="refAuthor">Amante, S.</span>, <span class="refAuthor">Carpenter, B.</span>, <span class="refAuthor">Jiang, S.</span>, and <span class="refAuthor">J. Rajahalme</span>, <span class="refTitle">"IPv6 Flow Label Specification"</span>, <span class="seriesInfo">RFC 6437</span>, <span class="seriesInfo">DOI 10.17487/RFC6437</span>, <time datetime="2011-11" class="refDate">November 2011</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6437">https://www.rfc-editor.org/rfc/rfc6437</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6811">[RFC6811]</dt>
+        <dd>
+<span class="refAuthor">Mohapatra, P.</span>, <span class="refAuthor">Scudder, J.</span>, <span class="refAuthor">Ward, D.</span>, <span class="refAuthor">Bush, R.</span>, and <span class="refAuthor">R. Austein</span>, <span class="refTitle">"BGP Prefix Origin Validation"</span>, <span class="seriesInfo">RFC 6811</span>, <span class="seriesInfo">DOI 10.17487/RFC6811</span>, <time datetime="2013-01" class="refDate">January 2013</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6811">https://www.rfc-editor.org/rfc/rfc6811</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7094">[RFC7094]</dt>
+        <dd>
+<span class="refAuthor">McPherson, D.</span>, <span class="refAuthor">Oran, D.</span>, <span class="refAuthor">Thaler, D.</span>, and <span class="refAuthor">E. Osterweil</span>, <span class="refTitle">"Architectural Considerations of IP Anycast"</span>, <span class="seriesInfo">RFC 7094</span>, <span class="seriesInfo">DOI 10.17487/RFC7094</span>, <time datetime="2014-01" class="refDate">January 2014</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7094">https://www.rfc-editor.org/rfc/rfc7094</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7196">[RFC7196]</dt>
+        <dd>
+<span class="refAuthor">Pelsser, C.</span>, <span class="refAuthor">Bush, R.</span>, <span class="refAuthor">Patel, K.</span>, <span class="refAuthor">Mohapatra, P.</span>, and <span class="refAuthor">O. Maennel</span>, <span class="refTitle">"Making Route Flap Damping Usable"</span>, <span class="seriesInfo">RFC 7196</span>, <span class="seriesInfo">DOI 10.17487/RFC7196</span>, <time datetime="2014-05" class="refDate">May 2014</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7196">https://www.rfc-editor.org/rfc/rfc7196</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7454">[RFC7454]</dt>
+        <dd>
+<span class="refAuthor">Durand, J.</span>, <span class="refAuthor">Pepelnjak, I.</span>, and <span class="refAuthor">G. Doering</span>, <span class="refTitle">"BGP Operations and Security"</span>, <span class="seriesInfo">BCP 194</span>, <span class="seriesInfo">RFC 7454</span>, <span class="seriesInfo">DOI 10.17487/RFC7454</span>, <time datetime="2015-02" class="refDate">February 2015</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7454">https://www.rfc-editor.org/rfc/rfc7454</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7690">[RFC7690]</dt>
+        <dd>
+<span class="refAuthor">Byerly, M.</span>, <span class="refAuthor">Hite, M.</span>, and <span class="refAuthor">J. Jaeggli</span>, <span class="refTitle">"Close Encounters of the ICMP Type 2 Kind (Near Misses with ICMPv6 Packet Too Big (PTB))"</span>, <span class="seriesInfo">RFC 7690</span>, <span class="seriesInfo">DOI 10.17487/RFC7690</span>, <time datetime="2016-01" class="refDate">January 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7690">https://www.rfc-editor.org/rfc/rfc7690</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7873">[RFC7873]</dt>
+        <dd>
+<span class="refAuthor">Eastlake 3rd, D.</span> and <span class="refAuthor">M. Andrews</span>, <span class="refTitle">"Domain Name System (DNS) Cookies"</span>, <span class="seriesInfo">RFC 7873</span>, <span class="seriesInfo">DOI 10.17487/RFC7873</span>, <time datetime="2016-05" class="refDate">May 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7873">https://www.rfc-editor.org/rfc/rfc7873</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8092">[RFC8092]</dt>
+        <dd>
+<span class="refAuthor">Heitz, J., Ed.</span>, <span class="refAuthor">Snijders, J., Ed.</span>, <span class="refAuthor">Patel, K.</span>, <span class="refAuthor">Bagdonas, I.</span>, and <span class="refAuthor">N. Hilliard</span>, <span class="refTitle">"BGP Large Communities Attribute"</span>, <span class="seriesInfo">RFC 8092</span>, <span class="seriesInfo">DOI 10.17487/RFC8092</span>, <time datetime="2017-02" class="refDate">February 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8092">https://www.rfc-editor.org/rfc/rfc8092</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9000">[RFC9000]</dt>
+        <dd>
+<span class="refAuthor">Iyengar, J., Ed.</span> and <span class="refAuthor">M. Thomson, Ed.</span>, <span class="refTitle">"QUIC: A UDP-Based Multiplexed and Secure Transport"</span>, <span class="seriesInfo">RFC 9000</span>, <span class="seriesInfo">DOI 10.17487/RFC9000</span>, <time datetime="2021-05" class="refDate">May 2021</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9000">https://www.rfc-editor.org/rfc/rfc9000</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9018">[RFC9018]</dt>
+        <dd>
+<span class="refAuthor">Sury, O.</span>, <span class="refAuthor">Toorop, W.</span>, <span class="refAuthor">Eastlake 3rd, D.</span>, and <span class="refAuthor">M. Andrews</span>, <span class="refTitle">"Interoperable Domain Name System (DNS) Server Cookies"</span>, <span class="seriesInfo">RFC 9018</span>, <span class="seriesInfo">DOI 10.17487/RFC9018</span>, <time datetime="2021-04" class="refDate">April 2021</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9018">https://www.rfc-editor.org/rfc/rfc9018</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9199">[RFC9199]</dt>
+        <dd>
+<span class="refAuthor">Moura, G.</span>, <span class="refAuthor">Hardaker, W.</span>, <span class="refAuthor">Heidemann, J.</span>, and <span class="refAuthor">M. Davids</span>, <span class="refTitle">"Considerations for Large Authoritative DNS Server Operators"</span>, <span class="seriesInfo">RFC 9199</span>, <span class="seriesInfo">DOI 10.17487/RFC9199</span>, <time datetime="2022-03" class="refDate">March 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9199">https://www.rfc-editor.org/rfc/rfc9199</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9234">[RFC9234]</dt>
+        <dd>
+<span class="refAuthor">Azimov, A.</span>, <span class="refAuthor">Bogomazov, E.</span>, <span class="refAuthor">Bush, R.</span>, <span class="refAuthor">Patel, K.</span>, and <span class="refAuthor">K. Sriram</span>, <span class="refTitle">"Route Leak Prevention and Detection Using Roles in UPDATE and OPEN Messages"</span>, <span class="seriesInfo">RFC 9234</span>, <span class="seriesInfo">DOI 10.17487/RFC9234</span>, <time datetime="2022-05" class="refDate">May 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9234">https://www.rfc-editor.org/rfc/rfc9234</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9312">[RFC9312]</dt>
+        <dd>
+<span class="refAuthor">Kühlewind, M.</span> and <span class="refAuthor">B. Trammell</span>, <span class="refTitle">"Manageability of the QUIC Transport Protocol"</span>, <span class="seriesInfo">RFC 9312</span>, <span class="seriesInfo">DOI 10.17487/RFC9312</span>, <time datetime="2022-09" class="refDate">September 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9312">https://www.rfc-editor.org/rfc/rfc9312</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9319">[RFC9319]</dt>
+        <dd>
+<span class="refAuthor">Gilad, Y.</span>, <span class="refAuthor">Goldberg, S.</span>, <span class="refAuthor">Sriram, K.</span>, <span class="refAuthor">Snijders, J.</span>, and <span class="refAuthor">B. Maddison</span>, <span class="refTitle">"The Use of maxLength in the Resource Public Key Infrastructure (RPKI)"</span>, <span class="seriesInfo">BCP 185</span>, <span class="seriesInfo">RFC 9319</span>, <span class="seriesInfo">DOI 10.17487/RFC9319</span>, <time datetime="2022-10" class="refDate">October 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9319">https://www.rfc-editor.org/rfc/rfc9319</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFD-BEACONS">[RFD-BEACONS]</dt>
+        <dd>
+<span class="refAuthor">Gray, C.</span>, <span class="refAuthor">Mosig, C.</span>, <span class="refAuthor">Bush, R.</span>, <span class="refAuthor">Pelsser, C.</span>, <span class="refAuthor">Roughan, M.</span>, <span class="refAuthor">Schmidt, T. C.</span>, and <span class="refAuthor">M. Waehlisch</span>, <span class="refTitle">"BGP Beacons, Network Tomography, and Bayesian Computation to Locate Route Flap Damping"</span>, <span class="seriesInfo">Proceedings of the ACM Internet Measurement Conference (IMC 2020)</span>, <time datetime="2020" class="refDate">2020</time>, <span>&lt;<a href="https://inet.haw-hamburg.de/publications/gmbpr-bbntb-20.html">https://inet.haw-hamburg.de/publications/gmbpr-bbntb-20.html</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFD-WILD">[RFD-WILD]</dt>
+        <dd>
+<span class="refAuthor">Mosig, C.</span>, <span class="refTitle">"Route Flap Damping in the Wild"</span>, <time datetime="2020-06" class="refDate">June 2020</time>, <span>&lt;<a href="https://labs.ripe.net/author/clemens_mosig/route-flap-damping-in-the-wild">https://labs.ripe.net/author/clemens_mosig/route-flap-damping-in-the-wild</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RIPE-ATLAS">[RIPE-ATLAS]</dt>
+        <dd>
+<span class="refAuthor">RIPE NCC</span>, <span class="refTitle">"RIPE Atlas"</span>, <span>n.d.</span>, <span>&lt;<a href="https://atlas.ripe.net/">https://atlas.ripe.net/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SOFT-UNICAST">[SOFT-UNICAST]</dt>
+        <dd>
+<span class="refAuthor">Majkowski, M.</span>, <span class="refTitle">"Cloudflare servers don't own IPs anymore - so how do they connect to the Internet?"</span>, <time datetime="2022-11-25" class="refDate">25 November 2022</time>, <span>&lt;<a href="https://blog.cloudflare.com/cloudflare-servers-dont-own-ips-anymore/">https://blog.cloudflare.com/cloudflare-servers-dont-own-ips-anymore/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SPOOFERS">[SPOOFERS]</dt>
+        <dd>
+<span class="refAuthor">Degen, B.</span>, <span class="refAuthor">Palinckx, B.</span>, <span class="refAuthor">Jonker, M.</span>, <span class="refAuthor">van Rijswijk-Deij, R.</span>, and <span class="refAuthor">R. Sommese</span>, <span class="refTitle">"Spoofer or Spoofers? Estimating a Lower Bound on the Number of DRDoS Sources Using Anycast Honeypots"</span>, <span class="seriesInfo">arXiv 2607.14832</span>, <time datetime="2026-07" class="refDate">July 2026</time>, <span>&lt;<a href="https://arxiv.org/abs/2607.14832">https://arxiv.org/abs/2607.14832</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SRE-WORKBOOK">[SRE-WORKBOOK]</dt>
+        <dd>
+<span class="refAuthor">Google</span>, <span class="refTitle">"The Site Reliability Workbook, Chapter 11: Managing Load"</span>, <time datetime="2018" class="refDate">2018</time>, <span>&lt;<a href="https://sre.google/workbook/managing-load/">https://sre.google/workbook/managing-load/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="VERFPLOETER">[VERFPLOETER]</dt>
+        <dd>
+<span class="refAuthor">de Vries, W.</span>, <span class="refAuthor">de O Schmidt, R.</span>, <span class="refAuthor">Hardaker, W.</span>, <span class="refAuthor">Heidemann, J.</span>, <span class="refAuthor">de Boer, P.</span>, and <span class="refAuthor">A. Pras</span>, <span class="refTitle">"Broad and Load-Aware Anycast Mapping with Verfploeter"</span>, <span class="seriesInfo">Proceedings of the ACM Internet Measurement Conference (IMC 2017)</span>, <time datetime="2017" class="refDate">2017</time>. </dd>
+<dd class="break"></dd>
+<dt id="ZHANG-THESIS">[ZHANG-THESIS]</dt>
+      <dd>
+<span class="refAuthor">Zhang, X.</span>, <span class="refTitle">"Proactive and Passive Performance Optimization of IP Anycast"</span>, <span class="seriesInfo">PhD dissertation Duke University</span>, <time datetime="2023" class="refDate">2023</time>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+</section>
+</div>
+<div id="examples">
+<section id="appendix-A">
+      <h2 id="name-deployed-examples">
+<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-deployed-examples" class="section-name selfRef">Deployed Examples</a>
+      </h2>
+<p id="appendix-A-1">This appendix describes deployments that demonstrate the techniques of
+this document. They are cited as existence proofs; the guidance in the
+body of the document does not depend on any one of them.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="appendix-A-2">
+        <dt id="appendix-A-2.1">Stabilised anycast (Google):</dt>
+        <dd style="margin-left: 1.5em" id="appendix-A-2.2">
+          <p id="appendix-A-2.2.1">Packet-level load balancers at each site forward packets for flows
+owned by another site to that site, using consistent hashing and
+connection tracking, so that TCP connections survive route changes
+<span>[<a href="#SRE-WORKBOOK" class="cite xref">SRE-WORKBOOK</a>]</span> <span>[<a href="#MAGLEV" class="cite xref">MAGLEV</a>]</span>. Illustrates <a href="#steering" class="auto internal xref">Section 7.1</a>.<a href="#appendix-A-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="appendix-A-2.3">Soft-unicast (Cloudflare):</dt>
+        <dd style="margin-left: 1.5em" id="appendix-A-2.4">
+          <p id="appendix-A-2.4.1">Egress addresses are shared between servers and data centres, each
+server owning a slice of the port space; returning packets are steered
+by destination port <span>[<a href="#SOFT-UNICAST" class="cite xref">SOFT-UNICAST</a>]</span>. Illustrates <a href="#port-ownership" class="auto internal xref">Section 7.2</a>
+and <a href="#egress" class="auto internal xref">Section 8</a>.<a href="#appendix-A-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="appendix-A-2.5">QUIC-LB:</dt>
+        <dd style="margin-left: 1.5em" id="appendix-A-2.6">
+          <p id="appendix-A-2.6.1">Server identifiers encoded, optionally encrypted, in QUIC connection
+IDs allow any load balancer to route packets to the owning server
+<span>[<a href="#I-D.ietf-quic-load-balancers" class="cite xref">I-D.ietf-quic-load-balancers</a>]</span>. Illustrates <a href="#quic-lb" class="auto internal xref">Section 7.3</a>.<a href="#appendix-A-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="appendix-A-2.7">Interoperable DNS cookies:</dt>
+        <dd style="margin-left: 1.5em" id="appendix-A-2.8">
+          <p id="appendix-A-2.8.1">A common cookie format and shared secrets allow any node of an anycast
+DNS service to validate cookies issued by another <span>[<a href="#RFC9018" class="cite xref">RFC9018</a>]</span>.
+Illustrates <a href="#interchangeable" class="auto internal xref">Section 5.3</a>.<a href="#appendix-A-2.8.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<ul class="normal ulEmpty">
+<li class="normal ulEmpty" id="appendix-A-3.1">
+          <p id="appendix-A-3.1.1">Help wanted: the operators concerned are invited to review, correct or
+write these entries, and other operators to add their own.<a href="#appendix-A-3.1.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+</section>
+</div>
+<div id="changes">
+<section id="appendix-B">
+      <h2 id="name-changes-from-rfc-4786">
+<a href="#appendix-B" class="section-number selfRef">Appendix B. </a><a href="#name-changes-from-rfc-4786" class="section-name selfRef">Changes from RFC 4786</a>
+      </h2>
+<span id="name-disposition-of-rfc-4786-sec"></span><table class="center" id="table-1">
+        <caption>
+<a href="#table-1" class="selfRef">Table 1</a>:
+<a href="#name-disposition-of-rfc-4786-sec" class="selfRef">Disposition of RFC 4786 sections</a>
+        </caption>
+<thead>
+          <tr>
+            <th class="text-left" rowspan="1" colspan="1">RFC 4786 section</th>
+            <th class="text-left" rowspan="1" colspan="1">Disposition</th>
+            <th class="text-left" rowspan="1" colspan="1">This document</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">1 Introduction</td>
+            <td class="text-left" rowspan="1" colspan="1">Revised</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#introduction" class="auto internal xref">Section 1</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">2 Terminology</td>
+            <td class="text-left" rowspan="1" colspan="1">Extended</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#terminology" class="auto internal xref">Section 2</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">3.1 General Description</td>
+            <td class="text-left" rowspan="1" colspan="1">Revised</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#general-description" class="auto internal xref">Section 3.1</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">3.2 Goals</td>
+            <td class="text-left" rowspan="1" colspan="1">Replaced by a survey of uses</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#uses-of-anycast" class="auto internal xref">Section 3.2</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.1 Protocol Suitability</td>
+            <td class="text-left" rowspan="1" colspan="1">Replaced</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#flow-survivability" class="auto internal xref">Section 4</a> to <a href="#repair" class="auto internal xref">Section 7</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.2 Node Placement</td>
+            <td class="text-left" rowspan="1" colspan="1">Revised</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#placement" class="auto internal xref">Section 9.1</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.3 Routing Systems</td>
+            <td class="text-left" rowspan="1" colspan="1">Retained</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#routing-systems" class="auto internal xref">Section 9.2</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.1 Signalling Service Availability</td>
+            <td class="text-left" rowspan="1" colspan="1">Revised</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#signalling-service-availability" class="auto internal xref">Section 9.3</a>, <a href="#draining" class="auto internal xref">Section 5.2</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.2 Covering Prefix</td>
+            <td class="text-left" rowspan="1" colspan="1">Retained</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#covering-prefix" class="auto internal xref">Section 9.4</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.3 Equal-Cost Paths</td>
+            <td class="text-left" rowspan="1" colspan="1">Moved</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#routing-stability" class="auto internal xref">Section 5.1</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.4 Route Dampening</td>
+            <td class="text-left" rowspan="1" colspan="1">Rewritten</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#route-flap-damping" class="auto internal xref">Section 9.5</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.5 Reverse Path Forwarding Checks</td>
+            <td class="text-left" rowspan="1" colspan="1">Retained</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#reverse-path-forwarding-checks" class="auto internal xref">Section 9.6</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.6 Propagation Scope</td>
+            <td class="text-left" rowspan="1" colspan="1">Retained</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#propagation-scope" class="auto internal xref">Section 9.7</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.7 Other Peoples' Networks</td>
+            <td class="text-left" rowspan="1" colspan="1">Retained</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#other-peoples-networks" class="auto internal xref">Section 9.8</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.4.8 Aggregation Risks</td>
+            <td class="text-left" rowspan="1" colspan="1">Shortened</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#aggregation-risks" class="auto internal xref">Section 9.9</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.5 Addressing Considerations</td>
+            <td class="text-left" rowspan="1" colspan="1">Extended</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#addressing-and-address-permanence" class="auto internal xref">Section 9.10</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.6 Data Synchronisation</td>
+            <td class="text-left" rowspan="1" colspan="1">Generalised</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#interchangeable" class="auto internal xref">Section 5.3</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.7 Node Autonomy</td>
+            <td class="text-left" rowspan="1" colspan="1">Retained</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#node-autonomy" class="auto internal xref">Section 9.11</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.8 Multi-Service Nodes</td>
+            <td class="text-left" rowspan="1" colspan="1">Shortened</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#multi-service" class="auto internal xref">Section 9.12</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">4.9 Node Identification by Clients</td>
+            <td class="text-left" rowspan="1" colspan="1">Moved</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#node-identification" class="auto internal xref">Section 6.4</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">5.1 Monitoring</td>
+            <td class="text-left" rowspan="1" colspan="1">Expanded</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#measure" class="auto internal xref">Section 6</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">6.1 Denial-of-Service Attack Mitigation</td>
+            <td class="text-left" rowspan="1" colspan="1">Replaced</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#dos" class="auto internal xref">Section 12</a>
+</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">6.2, 6.3 Compromise, Hijacking</td>
+            <td class="text-left" rowspan="1" colspan="1">Retained</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <a href="#security-considerations" class="auto internal xref">Section 13</a>
+</td>
+          </tr>
+        </tbody>
+      </table>
+<p id="appendix-B-2">New in this document: the flow survivability problem
+(<a href="#flow-survivability" class="auto internal xref">Section 4</a>), anticipation, measurement and repair of
+disrupted flows (<a href="#anticipate" class="auto internal xref">Section 5</a>, <a href="#measure" class="auto internal xref">Section 6</a>, <a href="#repair" class="auto internal xref">Section 7</a>), egress anycast
+(<a href="#egress" class="auto internal xref">Section 8</a>), routing security and the reversal of <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span>
+(<a href="#routing-security" class="auto internal xref">Section 10</a>), and anycast as a vantage point on
+denial-of-service attack (<a href="#dos" class="auto internal xref">Section 12</a>).<a href="#appendix-B-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="open-issues">
+<section id="appendix-C">
+      <h2 id="name-open-issues">
+<a href="#appendix-C" class="section-number selfRef">Appendix C. </a><a href="#name-open-issues" class="section-name selfRef">Open Issues</a>
+      </h2>
+<p id="appendix-C-1">This appendix is to be removed before publication.<a href="#appendix-C-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="appendix-C-2">
+<li id="appendix-C-2.1">
+          <p id="appendix-C-2.1.1">Venue: GROW is the target. QUIC working group review of
+<a href="#quic-lb" class="auto internal xref">Section 7.3</a> and <a href="#leave-anycast" class="auto internal xref">Section 5.4</a> is likely to be needed in any case.<a href="#appendix-C-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.2">
+          <p id="appendix-C-2.2.1">Normative tone: how far should this document use BCP 14 keywords, as
+opposed to the advisory tone of <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>?<a href="#appendix-C-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.3">
+          <p id="appendix-C-2.3.1">Scope of egress anycast: in this document, or in a companion?<a href="#appendix-C-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.4">
+          <p id="appendix-C-2.4.1">Scope of data-centre anycast: in this document, or left to the
+load-balancing literature?<a href="#appendix-C-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.5">
+          <p id="appendix-C-2.5.1">Relationship to the CATS working group's computing-aware traffic
+steering.<a href="#appendix-C-2.5.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.6">
+          <p id="appendix-C-2.6.1">Whether to merge <span>[<a href="#RFC7094" class="cite xref">RFC7094</a>]</span> into this document.<a href="#appendix-C-2.6.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.7">
+          <p id="appendix-C-2.7.1">Origin ASNs: is the recommendation strictly one origin ASN per
+service, or one per hosting organisation where several organisations
+operate nodes? Should the authors of <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> be consulted before
+this draft goes further?<a href="#appendix-C-2.7.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.8">
+          <p id="appendix-C-2.8.1">Cross-node damping: has anyone measured instability at one node
+causing another node's route to be damped? If not,
+<a href="#route-flap-damping" class="auto internal xref">Section 9.5</a> will say the threat is theoretical.<a href="#appendix-C-2.8.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.9">
+          <p id="appendix-C-2.9.1">Measurement data on catchment stability and flows disrupted per
+routing event, to ground <a href="#flow-survivability" class="auto internal xref">Section 4</a> and <a href="#measure" class="auto internal xref">Section 6</a>.<a href="#appendix-C-2.9.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="appendix-C-2.10">
+          <p id="appendix-C-2.10.1">Server migration in QUIC beyond the handshake.<a href="#appendix-C-2.10.1" class="pilcrow">¶</a></p>
+</li>
+      </ol>
+</section>
+</div>
+<div id="acknowledgements">
+<section id="appendix-D">
+      <h2 id="name-acknowledgements">
+<a href="#name-acknowledgements" class="section-name selfRef">Acknowledgements</a>
+      </h2>
+<p id="appendix-D-1">This document is a revision of <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>, whose acknowledgements
+are incorporated by reference.<a href="#appendix-D-1" class="pilcrow">¶</a></p>
+<p id="appendix-D-2">This document was prepared with the help of an AI tool. Claude Code
+(Claude Opus 5.5, Anthropic) was used to explore ideas, to research prior work, to check
+statements about other documents and IANA registries, and to check the
+document for internal consistency. The text was written and edited by
+the authors and by the tool, and it is difficult to assess precisely
+how much each contributed. The authors reviewed the final text and are
+responsible for its content.<a href="#appendix-D-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="authors-addresses">
+<section id="appendix-E">
+      <h2 id="name-authors-addresses">
+<a href="#name-authors-addresses" class="section-name selfRef">Authors' Addresses</a>
+      </h2>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Joe Abley</span></div>
+<div dir="auto" class="left"><span class="org">Cloudflare</span></div>
+<div dir="auto" class="left"><span class="locality">Amsterdam</span></div>
+<div dir="auto" class="left"><span class="country-name">Netherlands</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:jabley@cloudflare.com" class="email">jabley@cloudflare.com</a>
+</div>
+</address>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Kurtis Lindqvist</span></div>
+<div dir="auto" class="left"><span class="org">ICANN</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:kurtis.lindqvist@icann.org" class="email">kurtis.lindqvist@icann.org</a>
+</div>
+</address>
+</section>
+</div>
+<script>const toc = document.getElementById("toc");
+toc.querySelector("h2").addEventListener("click", e => {
+  toc.classList.toggle("active");
+});
+toc.querySelector("nav").addEventListener("click", e => {
+  toc.classList.remove("active");
+});
+</script>
+</body>
+</html>
