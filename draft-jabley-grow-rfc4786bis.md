@@ -358,10 +358,7 @@ Local-Scope Anycast, Local Node, Global-Scope Anycast, Global Node:
   propagated only to part of the routing system; a Global Node's routes
   are potentially visible to the whole routing system.
 
-The following terms are new in this document. Since "catchment" has
-become standard usage, this document extends the hydrological
-vocabulary where doing so names something that would otherwise need a
-sentence.
+The following terms are new in this document.
 
 Flow:
 : A sequence of packets that the endpoints treat as belonging together
@@ -376,37 +373,16 @@ Flow Survivability:
 : The property that a flow continues without interruption across a
   change in the routing system that affects it.
 
-Stream Capture (Catchment Shift):
+Catchment Shift:
 : A change in the routing system that moves part of one node's
-  catchment to another node. In geomorphology, stream capture is the
-  diversion of one river's headwaters into a neighbouring river.
+  catchment to another node.
 
-Avulsion:
-: A sudden, large stream capture, typically the result of a node being
-  withdrawn.
-
-Watershed:
-: The boundary between two catchments: the set of sources for which a
-  small change in the routing system changes which node they reach.
-  Sources near a watershed are those whose flows are most exposed to
-  disruption.
-
-Oxbow Lake:
-: State for a flow that remains on a node after the flow's catchment has
-  moved away from it.
-
-Drawdown:
+Draining:
 : The gradual removal of a node from service, by making its routes less
   preferred and allowing existing flows to complete before the routes
-  are withdrawn ({{drawdown}}).
+  are withdrawn ({{draining}}).
 
-Levee:
-: A routing control that keeps a Local Node's routes within their
-  intended scope, such as the NO_EXPORT community {{RFC1997}} or the
-  Only to Customer attribute {{RFC9234}}. A levee breach is a route
-  leak.
-
-Steering (Inter-Basin Transfer):
+Steering:
 : Forwarding a packet from the node at which the routing system
   delivered it to the node that holds the state for its flow
   ({{steering}}).
@@ -416,9 +392,8 @@ Ingress Anycast, Egress Anycast:
   arriving at a service, and as the source address of traffic sent by
   a service, respectively.
 
-> Help wanted: the April 1 companion to this document has many more
-> terms. Only those that carry operational meaning belong here.
-> Contributors are invited to argue for or against each term above.
+> Help wanted: contributors are invited to argue for or against each
+> term above, and to propose others that carry operational meaning.
 
 # Anycast Service Distribution
 
@@ -482,7 +457,7 @@ substantially longer than the expected transaction time. That framing
 remains true, but it is no longer sufficient, because the transactions
 are now long and the remedies are now known.
 
-The effect of a stream capture on a flow depends on the protocol:
+The effect of a catchment shift on a flow depends on the protocol:
 
 * A single-datagram exchange, such as a DNS query over UDP, is
   unaffected except for any packet in flight.
@@ -494,7 +469,7 @@ The effect of a stream capture on a flow depends on the protocol:
   if that node can generate one ({{interchangeable}}), or times out
   silently.
 
-Stream capture has many causes, including BGP path changes anywhere
+Catchment shifts have many causes, including BGP path changes anywhere
 between client and service, withdrawal of a node for maintenance or
 because it has failed health checks, re-hashing of equal-cost paths when
 a link or next hop changes, and changes of policy in networks the
@@ -520,7 +495,7 @@ happens ({{measure}}), and repairing flows that arrive at the wrong node
 
 ## Routing Stability {#routing-stability}
 
-The most effective way to protect flows is to avoid stream capture in
+The most effective way to protect flows is to avoid catchment shifts in
 the first place. Announcements of Service Address routes should be
 stable, and changes to them (prepending, communities, withdrawal)
 should be infrequent and deliberate ({{route-flap-damping}}).
@@ -542,28 +517,28 @@ making the service unavailable to clients behind the router performing
 PPLB. As {{RFC4786}} observed, networks that do this are pathological;
 the observation still holds.
 
-## Planned Changes Without Breakage {#drawdown}
+## Planned Changes Without Breakage {#draining}
 
 Nodes are withdrawn routinely for maintenance. A withdrawal moves the
-node's entire catchment at once (an avulsion), and every flow in that
+node's entire catchment at once, and every flow in that
 catchment is disrupted unless it can be repaired.
 
-Operators SHOULD drain a node before withdrawing it. A drawdown makes the
+Operators SHOULD drain a node before withdrawing it. Draining makes the
 node's routes less preferred, for example by AS_PATH prepending,
 by communities that lower local preference in neighbouring networks,
 or by withdrawing from a subset of neighbours, so that new flows go
 elsewhere while existing flows complete. The routes are withdrawn only
-once traffic has fallen to an acceptable level. The duration of a
-drawdown should be informed by the distribution of flow lifetimes for
+once traffic has fallen to an acceptable level. The duration of
+draining should be informed by the distribution of flow lifetimes for
 the service.
 
-Each change made during a drawdown counts against the route flap
+Each change made while draining counts against the route flap
 damping budget of the prefix ({{route-flap-damping}}).
 
 ## Making Nodes Interchangeable {#interchangeable}
 
 A node that can continue a flow it did not start needs no repair. The
-less state is held exclusively at one node, the less a stream capture
+less state is held exclusively at one node, the less a catchment shift
 matters.
 
 {{RFC4786}} discussed synchronisation of service data between nodes.
@@ -629,7 +604,8 @@ only whether the service is reachable. Useful techniques include:
 * observing BGP from public route collectors and from the operator's own
   sessions.
 
-Sources whose node changes frequently lie near a watershed; the
+Sources whose node changes frequently lie near the boundary between
+catchments; the
 proportion of traffic from such sources is a direct measure of exposure
 to flow disruption.
 
@@ -646,12 +622,12 @@ signals include:
 * for egress anycast, the rate at which replies arrive at a node other
   than the one that sent the request.
 
-These are the direct evidence of stream capture affecting live traffic.
+These are the direct evidence of catchment shifts affecting live traffic.
 
 ## Correlation
 
 Flow-level signals become far more useful when correlated with routing
-events, node withdrawals and drawdowns. Correlation allows operators to
+events, node withdrawals and draining. Correlation allows operators to
 distinguish disruption caused by routing from faults in the application,
 and to quantify the cost of each kind of routing event.
 
@@ -668,7 +644,7 @@ headers that identify the serving node in HTTP, and the hostname in an
 SMTP greeting. Provision of such in-band mechanisms for node
 identification is strongly recommended for services distributed using
 anycast. Node identification also allows clients and probes to observe
-stream capture directly.
+catchment shifts directly.
 
 # Repairing Disrupted Flows {#repair}
 
@@ -825,7 +801,7 @@ Rapid oscillation between advertisement and withdrawal causes
 operational problems. Nodes SHOULD be configured so that rapid
 oscillations are avoided, for example by imposing a minimum delay after
 withdrawal before re-advertisement ({{route-flap-damping}}). Planned
-withdrawal SHOULD be preceded by drawdown ({{drawdown}}).
+withdrawal SHOULD be preceded by draining ({{draining}}).
 
 ## Covering Prefix
 
@@ -867,7 +843,8 @@ nodes, and SHOULD:
 
 * limit the rate at which the announcements of each node change;
 * prefer a single change of preference to repeated withdrawals,
-  particularly during drawdown and denial-of-service response ({{dos}});
+  particularly while draining a node and during denial-of-service
+  response ({{dos}});
   and
 * measure where damping applies to their own prefixes.
 
@@ -893,7 +870,7 @@ their propagation is restricted, using communities such as NO_EXPORT
 rather than transit import policies.
 
 Propagation should require the presence of explicit attributes rather
-than rely on implicit default policy. A levee breach, in which a route
+than rely on implicit default policy. A route leak, in which a route
 propagates beyond its intended scope, can overwhelm a Local Node and
 degrade service network-wide.
 
@@ -1188,7 +1165,7 @@ Interoperable DNS cookies:
 | 4.1 Protocol Suitability | Replaced | {{flow-survivability}} to {{repair}} |
 | 4.2 Node Placement | Revised | {{placement}} |
 | 4.3 Routing Systems | Retained | {{routing-systems}} |
-| 4.4.1 Signalling Service Availability | Revised | {{signalling-service-availability}}, {{drawdown}} |
+| 4.4.1 Signalling Service Availability | Revised | {{signalling-service-availability}}, {{draining}} |
 | 4.4.2 Covering Prefix | Retained | {{covering-prefix}} |
 | 4.4.3 Equal-Cost Paths | Moved | {{routing-stability}} |
 | 4.4.4 Route Dampening | Rewritten | {{route-flap-damping}} |
