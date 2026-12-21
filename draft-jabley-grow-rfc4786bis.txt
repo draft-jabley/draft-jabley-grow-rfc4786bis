@@ -32,12 +32,16 @@ Abstract
 
    This document obsoletes RFC 4786 and RFC 6382.
 
-About This Draft
+Discussion Venues
 
-   This is a -00 starting point.  Sections marked "Help wanted" are
-   deliberately thin and are invitations for contributors to add text.
-   Appendix C lists the open issues.  Discussion of this draft is
-   welcome on the GROW working group mailing list (grow@ietf.org).
+   This note is to be removed before publishing as an RFC.
+
+   Discussion of this document takes place on the Global Routing
+   Operations Working Group mailing list (grow@ietf.org), which is
+   archived at https://mailarchive.ietf.org/arch/browse/grow/.
+
+   Source for this draft and an issue tracker can be found at
+   https://github.com/draft-jabley/draft-jabley-grow-rfc4786bis.
 
 Status of This Memo
 
