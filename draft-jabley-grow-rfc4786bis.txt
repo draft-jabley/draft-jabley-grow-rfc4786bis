@@ -1446,13 +1446,13 @@ Acknowledgements
    This document is a revision of [RFC4786], whose acknowledgements are
    incorporated by reference.
 
-   This document was prepared with the help of AI tools.  Claude (Opus
-   5.5, Anthropic) was used to explore ideas, to research prior work, to
-   check statements about other documents and IANA registries, and to
-   check the document for internal consistency.  The text was written
-   and edited by the authors and by the tool, and it is difficult to
-   assess precisely how much each contributed.  The authors reviewed the
-   final text and are responsible for its content.
+   This document was prepared with the help of an AI tool.  Claude Code
+   (Claude Opus 5.5, Anthropic) was used to explore ideas, to research
+   prior work, to check statements about other documents and IANA
+   registries, and to check the document for internal consistency.  The
+   text was written and edited by the authors and by the tool, and it is
+   difficult to assess precisely how much each contributed.  The authors
+   reviewed the final text and are responsible for its content.
 
 Authors' Addresses
 
