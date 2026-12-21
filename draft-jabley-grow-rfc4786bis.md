@@ -212,13 +212,6 @@ mitigation of denial-of-service attacks.
 
 This document obsoletes RFC 4786 and RFC 6382.
 
---- note_About_This_Draft
-
-This is a -00 starting point. Sections marked "Help wanted" are
-deliberately thin and are invitations for contributors to add text.
-Appendix C lists the open issues. Discussion of this draft is
-welcome on the GROW working group mailing list (grow@ietf.org).
-
 --- middle
 
 # Introduction
