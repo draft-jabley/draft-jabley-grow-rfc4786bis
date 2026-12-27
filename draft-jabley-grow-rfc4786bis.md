@@ -29,6 +29,14 @@ author:
     name: Kurtis Lindqvist
     org: ICANN
     email: kurtis.lindqvist@icann.org
+  -
+    ins: B. Herdes
+    name: Bryton Herdes
+    org: Cloudflare
+    city: Champaign
+    region: Illinois
+    country: United States of America
+    email: bryton@cloudflare.com
 
 normative:
   RFC4271:
@@ -40,6 +48,7 @@ informative:
   RFC2439:
   RFC2992:
   RFC3704:
+  RFC3765:
   RFC4786:
   RFC5001:
   RFC6382:
@@ -50,6 +59,7 @@ informative:
   RFC7454:
   RFC7690:
   RFC7873:
+  RFC7908:
   RFC8092:
   RFC9000:
   RFC9018:
@@ -58,6 +68,7 @@ informative:
   RFC9312:
   RFC9319:
   I-D.ietf-quic-load-balancers:
+  I-D.ietf-sidrops-aspa-profile:
   I-D.ietf-sidrops-aspa-verification:
   SRE-WORKBOOK:
     title: "The Site Reliability Workbook, Chapter 11: Managing Load"
@@ -197,8 +208,8 @@ informative:
 As the Internet has grown, many services with high availability
 requirements have come to be distributed using anycast. RFC 4786
 described the operation of such services at a time when anycast was
-used mainly for the DNS, and when a change of route in the middle of a
-transaction was treated as a rare nuisance to be warned about.
+used mainly for the Domain Name System (DNS), and when stateful services
+on anycast IP addresses were less commonly deployed.
 
 Twenty years later anycast carries long-lived, stateful, encrypted
 sessions, is used for the source addresses of outbound traffic as
@@ -371,8 +382,8 @@ Catchment Shift:
   catchment to another node.
 
 Draining:
-: The gradual removal of a node from service, by making its routes less
-  preferred and allowing existing flows to complete before the routes
+: The gradual removal of a node from service, by directing new flows to
+  another node while existing flows complete, before the node's routes
   are withdrawn ({{draining}}).
 
 Steering:
@@ -499,9 +510,12 @@ is a risk that packets of a single flow will be delivered to more than
 one node. ECMP selection SHOULD be per flow rather than per packet, using
 a hash over fields that are constant for the life of the flow
 {{RFC2992}}. For IPv6, the flow label {{RFC6437}} can be included in the
-hash. Hash functions that minimise re-mapping of existing flows when the
-set of next hops changes (consistent or resilient hashing) reduce the
-disruption caused by the addition or removal of a path.
+hash, but this presents a risk to flow affinity if the label changes
+during the life of a flow, for example because a middlebox rewrites it
+or because the sending host selects a new label after a retransmission
+timeout. Hash functions that minimise re-mapping of existing flows when
+the set of next hops changes (consistent or resilient hashing) reduce
+the disruption caused by the addition or removal of a path.
 
 Per-packet load balancing (PPLB) across links to different neighbouring
 autonomous systems that have selected different nodes for a Service
@@ -516,17 +530,26 @@ Nodes are withdrawn routinely for maintenance. A withdrawal moves the
 node's entire catchment at once, and every flow in that
 catchment is disrupted unless it can be repaired.
 
-Operators SHOULD drain a node before withdrawing it. Draining makes the
-node's routes less preferred, for example by AS_PATH prepending,
-by communities that lower local preference in neighbouring networks,
-or by withdrawing from a subset of neighbours, so that new flows go
-elsewhere while existing flows complete. The routes are withdrawn only
-once traffic has fallen to an acceptable level. The duration of
-draining should be informed by the distribution of flow lifetimes for
-the service.
+Operators SHOULD drain a node before withdrawing it. Draining a node does
+not remove its BGP advertisements, but instead tunnels or offloads
+anycast service requests for new connections to another Anycast Node.
+This allows existing connections to be served and finished without
+breakage, and new ones to start on a new node. The duration of draining
+should be informed by the distribution of flow lifetimes for the
+service.
 
-Each change made while draining counts against the route flap
-damping budget of the prefix ({{route-flap-damping}}).
+The node chosen to receive new connections should be the one to which
+the routing system is predicted to deliver the same traffic once the
+routes are withdrawn {{ANYOPT}}, so that the withdrawal does not disrupt
+those connections in turn. A node's catchment may be divided between
+several other nodes when it is withdrawn, so the prediction may differ
+from one source to another.
+
+After the node is drained, its BGP routes may be withdrawn, but the
+internal forwarding plane MAY be kept intact for anycast. For example,
+the NO_EXPORT community {{RFC1997}} may be used for this purpose, to
+forward traffic internally even if there are neighbours whose routing is
+stuck.
 
 ## Making Nodes Interchangeable {#interchangeable}
 
@@ -623,6 +646,15 @@ Flow-level signals become far more useful when correlated with routing
 events, node withdrawals and draining. Correlation allows operators to
 distinguish disruption caused by routing from faults in the application,
 and to quantify the cost of each kind of routing event.
+
+Tracking connection lifetimes, together with data such as the rate of
+TCP resets and QUIC stateless resets {{RFC9000}}, is useful for
+correlating the impact of events such as node drains. Connections that
+end earlier than is usual for the service, or a rise in resets above the
+normal level at the drained node or at the nodes that receive its
+traffic, suggest that a drain has disrupted flows rather than allowed
+them to complete. The same connection lifetime data can be used to
+choose the duration of draining ({{draining}}).
 
 > Help wanted: operator experience of correlating flow-level signals
 > with routing events, and any published data on flows disrupted per
@@ -836,9 +868,7 @@ nodes, and SHOULD:
 
 * limit the rate at which the announcements of each node change;
 * prefer a single change of preference to repeated withdrawals,
-  particularly while draining a node and during denial-of-service
-  response ({{dos}});
-  and
+  particularly during denial-of-service response ({{dos}}); and
 * measure where damping applies to their own prefixes.
 
 ## Reverse Path Forwarding Checks
@@ -857,15 +887,24 @@ peers of a service as well as to its own neighbours.
 Local Nodes provide service to a limited region and are deliberately
 not visible to the whole Internet, for example to serve a region with
 rich internal connectivity but unreliable or expensive external
-connectivity. Local Nodes advertise covering routes in such a way that
-their propagation is restricted, using communities such as NO_EXPORT
-{{RFC1997}}, the Only to Customer attribute {{RFC9234}}, or peering
-rather than transit import policies.
+connectivity. Local Nodes advertise anycast routes in such a way that
+their propagation is restricted, using separate eBGP sessions where the
+remote neighbour applies a downstream-only (peering) distribution
+policy, or using communities such as NOPEER {{RFC3765}}, or the Only to
+Customer attribute {{RFC9234}}.
 
-Propagation should require the presence of explicit attributes rather
-than rely on implicit default policy. A route leak, in which a route
-propagates beyond its intended scope, can overwhelm a Local Node and
-degrade service network-wide.
+Propagation MAY require the presence of explicit attributes rather than
+rely on implicit default policy. In the absence of explicit attributes,
+eBGP sessions could be separated in two to communicate anycast and
+unicast propagation distinctly. A separate peering and origin AS MAY be
+used for unicast versus anycast prefix advertisements. The usage of a
+separate AS for unicast and anycast allows for unique upstream provider
+intent for BGP Roles {{RFC9234}} and Autonomous System Provider
+Authorization (ASPA) {{I-D.ietf-sidrops-aspa-verification}}.
+
+A route leak, in which a route propagates beyond its intended scope
+{{RFC7908}}, can overwhelm a Local Node and degrade service
+network-wide.
 
 ## Other People's Networks
 
@@ -935,6 +974,27 @@ used to announce anycast Service Addresses. The maxLength of each ROA
 SHOULD match the prefix length actually announced {{RFC9319}}, so that
 more-specific announcements by others are invalid.
 
+## ASPA Objects for Anycast ASes {#aspa}
+
+ASes running anycast services SHOULD sign an ASPA object
+{{I-D.ietf-sidrops-aspa-profile}} wherein the provider list only contains
+the absolute set of networks that should communicate anycast prefixes
+upstream or laterally. A network that is only a lateral peer of the AS
+should not be listed, since listing it would authorise it to propagate
+the AS's routes further, and a route leak by that peer might then go
+undetected.
+
+The list must also be complete, since routes received through a provider
+that is missing from it may be treated as invalid. It should cover the
+providers used at every Anycast Node, together with any standby
+providers, such as denial-of-service mitigation services, which
+{{I-D.ietf-sidrops-aspa-verification}} recommends adding in advance.
+
+An ASPA object applies to an AS as a whole and not to individual
+prefixes. An operator whose anycast prefixes have different providers
+from its unicast prefixes can only express that difference by using a
+separate AS for each ({{propagation-scope}}).
+
 ## Choice of Origin ASN {#origin-asn}
 
 Anycast Nodes for a service SHOULD originate the service's routes from a
@@ -944,8 +1004,10 @@ SHOULD keep the number small and document the reason.
 
 Node identity in the control plane, where required, SHOULD be conveyed
 using BGP communities, such as large communities {{RFC8092}}, rather
-than by a distinct origin ASN. Node identity in the data plane is
-provided by node identification mechanisms ({{node-identification}}).
+than by a distinct origin ASN. Optionally, the AGGREGATOR attribute
+{{RFC4271}} MAY be used to identify the individual Anycast Node
+originating a prefix. Node identity in the data plane is provided by
+node identification mechanisms ({{node-identification}}).
 
 This restores the recommendation of {{RFC4786}}, which advised that
 Anycast Nodes use the same origin AS for their advertisements.
