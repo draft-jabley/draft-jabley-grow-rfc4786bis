@@ -7,12 +7,13 @@
 <title>Operation of Anycast Services</title>
 <meta content="Joe Abley" name="author">
 <meta content="Kurtis Lindqvist" name="author">
+<meta content="Bryton Herdes" name="author">
 <meta content="
        As the Internet has grown, many services with high availability
 requirements have come to be distributed using anycast. RFC 4786
 described the operation of such services at a time when anycast was
-used mainly for the DNS, and when a change of route in the middle of a
-transaction was treated as a rare nuisance to be warned about. 
+used mainly for the Domain Name System (DNS), and when stateful services
+on anycast IP addresses were less commonly deployed. 
        Twenty years later anycast carries long-lived, stateful, encrypted
 sessions, is used for the source addresses of outbound traffic as
 well as for the destination addresses of services, and is deployed by
@@ -1063,8 +1064,8 @@ svg {
 <td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
-<td class="left">Abley &amp; Lindqvist</td>
-<td class="center">Expires 24 June 2027</td>
+<td class="left">Abley, et al.</td>
+<td class="center">Expires 30 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1080,12 +1081,12 @@ svg {
 <a href="https://www.rfc-editor.org/rfc/rfc4786" class="eref">4786</a>, <a href="https://www.rfc-editor.org/rfc/rfc6382" class="eref">6382</a> (if approved)</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-21" class="published">21 December 2026</time>
+<time datetime="2026-12-27" class="published">27 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Best Current Practice</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-24">24 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-30">30 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1096,6 +1097,10 @@ svg {
       <div class="author-name">K. Lindqvist</div>
 <div class="org">ICANN</div>
 </div>
+<div class="author">
+      <div class="author-name">B. Herdes</div>
+<div class="org">Cloudflare</div>
+</div>
 </dd>
 </dl>
 </div>
@@ -1105,8 +1110,8 @@ svg {
 <p id="section-abstract-1">As the Internet has grown, many services with high availability
 requirements have come to be distributed using anycast. RFC 4786
 described the operation of such services at a time when anycast was
-used mainly for the DNS, and when a change of route in the middle of a
-transaction was treated as a rare nuisance to be warned about.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+used mainly for the Domain Name System (DNS), and when stateful services
+on anycast IP addresses were less commonly deployed.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 <p id="section-abstract-2">Twenty years later anycast carries long-lived, stateful, encrypted
 sessions, is used for the source addresses of outbound traffic as
 well as for the destination addresses of services, and is deployed by
@@ -1148,7 +1153,7 @@ mitigation of denial-of-service attacks.<a href="#section-abstract-2" class="pil
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 24 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 30 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1318,16 +1323,19 @@ mitigation of denial-of-service attacks.<a href="#section-abstract-2" class="pil
                 <p id="section-toc.1-1.10.2.1.1"><a href="#section-10.1" class="auto internal xref">10.1</a>.  <a href="#name-roas-for-anycast-prefixes" class="internal xref">ROAs for Anycast Prefixes</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.2">
-                <p id="section-toc.1-1.10.2.2.1"><a href="#section-10.2" class="auto internal xref">10.2</a>.  <a href="#name-choice-of-origin-asn" class="internal xref">Choice of Origin ASN</a></p>
+                <p id="section-toc.1-1.10.2.2.1"><a href="#section-10.2" class="auto internal xref">10.2</a>.  <a href="#name-aspa-objects-for-anycast-as" class="internal xref">ASPA Objects for Anycast ASes</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.3">
-                <p id="section-toc.1-1.10.2.3.1"><a href="#section-10.3" class="auto internal xref">10.3</a>.  <a href="#name-why-rfc-6382-is-no-longer-b" class="internal xref">Why RFC 6382 Is No Longer Best Current Practice</a></p>
+                <p id="section-toc.1-1.10.2.3.1"><a href="#section-10.3" class="auto internal xref">10.3</a>.  <a href="#name-choice-of-origin-asn" class="internal xref">Choice of Origin ASN</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.4">
-                <p id="section-toc.1-1.10.2.4.1"><a href="#section-10.4" class="auto internal xref">10.4</a>.  <a href="#name-what-rfc-6382-got-right" class="internal xref">What RFC 6382 Got Right</a></p>
+                <p id="section-toc.1-1.10.2.4.1"><a href="#section-10.4" class="auto internal xref">10.4</a>.  <a href="#name-why-rfc-6382-is-no-longer-b" class="internal xref">Why RFC 6382 Is No Longer Best Current Practice</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.5">
-                <p id="section-toc.1-1.10.2.5.1"><a href="#section-10.5" class="auto internal xref">10.5</a>.  <a href="#name-hijack-detection" class="internal xref">Hijack Detection</a></p>
+                <p id="section-toc.1-1.10.2.5.1"><a href="#section-10.5" class="auto internal xref">10.5</a>.  <a href="#name-what-rfc-6382-got-right" class="internal xref">What RFC 6382 Got Right</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.6">
+                <p id="section-toc.1-1.10.2.6.1"><a href="#section-10.6" class="auto internal xref">10.6</a>.  <a href="#name-hijack-detection" class="internal xref">Hijack Detection</a></p>
 </li>
             </ul>
 </li>
@@ -1527,7 +1535,7 @@ accurate has been retained, revised where necessary; a mapping from the
 sections of <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span> to this document is given in <a href="#changes" class="auto internal xref">Appendix B</a>.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
 <p id="section-1.2-2">This document also obsoletes <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span>, whose recommendation of a
 unique origin autonomous system number per anycast node is reversed in
-<a href="#origin-asn" class="auto internal xref">Section 10.2</a>, for the reasons given in <a href="#why-not-6382" class="auto internal xref">Section 10.3</a>.<a href="#section-1.2-2" class="pilcrow">¶</a></p>
+<a href="#origin-asn" class="auto internal xref">Section 10.3</a>, for the reasons given in <a href="#why-not-6382" class="auto internal xref">Section 10.4</a>.<a href="#section-1.2-2" class="pilcrow">¶</a></p>
 <p id="section-1.2-3"><span>[<a href="#RFC7094" class="cite xref">RFC7094</a>]</span> remains the reference for the architectural properties of
 anycast. <span>[<a href="#RFC9199" class="cite xref">RFC9199</a>]</span> gives advice specific to large authoritative DNS
 operators, much of which concerns anycast, and is complementary to this
@@ -1626,8 +1634,8 @@ catchment to another node.<a href="#section-2-4.8.1" class="pilcrow">¶</a></p>
         <dd class="break"></dd>
 <dt id="section-2-4.9">Draining:</dt>
         <dd style="margin-left: 1.5em" id="section-2-4.10">
-          <p id="section-2-4.10.1">The gradual removal of a node from service, by making its routes less
-preferred and allowing existing flows to complete before the routes
+          <p id="section-2-4.10.1">The gradual removal of a node from service, by directing new flows to
+another node while existing flows complete, before the node's routes
 are withdrawn (<a href="#draining" class="auto internal xref">Section 5.2</a>).<a href="#section-2-4.10.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
@@ -1805,9 +1813,12 @@ is a risk that packets of a single flow will be delivered to more than
 one node. ECMP selection <span class="bcp14">SHOULD</span> be per flow rather than per packet, using
 a hash over fields that are constant for the life of the flow
 <span>[<a href="#RFC2992" class="cite xref">RFC2992</a>]</span>. For IPv6, the flow label <span>[<a href="#RFC6437" class="cite xref">RFC6437</a>]</span> can be included in the
-hash. Hash functions that minimise re-mapping of existing flows when the
-set of next hops changes (consistent or resilient hashing) reduce the
-disruption caused by the addition or removal of a path.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
+hash, but this presents a risk to flow affinity if the label changes
+during the life of a flow, for example because a middlebox rewrites it
+or because the sending host selects a new label after a retransmission
+timeout. Hash functions that minimise re-mapping of existing flows when
+the set of next hops changes (consistent or resilient hashing) reduce
+the disruption caused by the addition or removal of a path.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
 <p id="section-5.1-3">Per-packet load balancing (PPLB) across links to different neighbouring
 autonomous systems that have selected different nodes for a Service
 Address will distribute packets of a single flow across multiple nodes,
@@ -1824,16 +1835,24 @@ the observation still holds.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
 <p id="section-5.2-1">Nodes are withdrawn routinely for maintenance. A withdrawal moves the
 node's entire catchment at once, and every flow in that
 catchment is disrupted unless it can be repaired.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
-<p id="section-5.2-2">Operators <span class="bcp14">SHOULD</span> drain a node before withdrawing it. Draining makes the
-node's routes less preferred, for example by AS_PATH prepending,
-by communities that lower local preference in neighbouring networks,
-or by withdrawing from a subset of neighbours, so that new flows go
-elsewhere while existing flows complete. The routes are withdrawn only
-once traffic has fallen to an acceptable level. The duration of
-draining should be informed by the distribution of flow lifetimes for
-the service.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
-<p id="section-5.2-3">Each change made while draining counts against the route flap
-damping budget of the prefix (<a href="#route-flap-damping" class="auto internal xref">Section 9.5</a>).<a href="#section-5.2-3" class="pilcrow">¶</a></p>
+<p id="section-5.2-2">Operators <span class="bcp14">SHOULD</span> drain a node before withdrawing it. Draining a node does
+not remove its BGP advertisements, but instead tunnels or offloads
+anycast service requests for new connections to another Anycast Node.
+This allows existing connections to be served and finished without
+breakage, and new ones to start on a new node. The duration of draining
+should be informed by the distribution of flow lifetimes for the
+service.<a href="#section-5.2-2" class="pilcrow">¶</a></p>
+<p id="section-5.2-3">The node chosen to receive new connections should be the one to which
+the routing system is predicted to deliver the same traffic once the
+routes are withdrawn <span>[<a href="#ANYOPT" class="cite xref">ANYOPT</a>]</span>, so that the withdrawal does not disrupt
+those connections in turn. A node's catchment may be divided between
+several other nodes when it is withdrawn, so the prediction may differ
+from one source to another.<a href="#section-5.2-3" class="pilcrow">¶</a></p>
+<p id="section-5.2-4">After the node is drained, its BGP routes may be withdrawn, but the
+internal forwarding plane <span class="bcp14">MAY</span> be kept intact for anycast. For example,
+the NO_EXPORT community <span>[<a href="#RFC1997" class="cite xref">RFC1997</a>]</span> may be used for this purpose, to
+forward traffic internally even if there are neighbours whose routing is
+stuck.<a href="#section-5.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="interchangeable">
@@ -1981,11 +2000,19 @@ than the one that sent the request.<a href="#section-6.2-2.4.1" class="pilcrow">
 events, node withdrawals and draining. Correlation allows operators to
 distinguish disruption caused by routing from faults in the application,
 and to quantify the cost of each kind of routing event.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
+<p id="section-6.3-2">Tracking connection lifetimes, together with data such as the rate of
+TCP resets and QUIC stateless resets <span>[<a href="#RFC9000" class="cite xref">RFC9000</a>]</span>, is useful for
+correlating the impact of events such as node drains. Connections that
+end earlier than is usual for the service, or a rise in resets above the
+normal level at the drained node or at the nodes that receive its
+traffic, suggest that a drain has disrupted flows rather than allowed
+them to complete. The same connection lifetime data can be used to
+choose the duration of draining (<a href="#draining" class="auto internal xref">Section 5.2</a>).<a href="#section-6.3-2" class="pilcrow">¶</a></p>
 <ul class="normal ulEmpty">
-<li class="normal ulEmpty" id="section-6.3-2.1">
-            <p id="section-6.3-2.1.1">Help wanted: operator experience of correlating flow-level signals
+<li class="normal ulEmpty" id="section-6.3-3.1">
+            <p id="section-6.3-3.1.1">Help wanted: operator experience of correlating flow-level signals
 with routing events, and any published data on flows disrupted per
-event.<a href="#section-6.3-2.1.1" class="pilcrow">¶</a></p>
+event.<a href="#section-6.3-3.1.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -2273,9 +2300,7 @@ nodes, and <span class="bcp14">SHOULD</span>:<a href="#section-9.5-3" class="pil
 </li>
           <li class="normal" id="section-9.5-4.2">
             <p id="section-9.5-4.2.1">prefer a single change of preference to repeated withdrawals,
-particularly while draining a node and during denial-of-service
-response (<a href="#dos" class="auto internal xref">Section 12</a>);
-and<a href="#section-9.5-4.2.1" class="pilcrow">¶</a></p>
+particularly during denial-of-service response (<a href="#dos" class="auto internal xref">Section 12</a>); and<a href="#section-9.5-4.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-9.5-4.3">
             <p id="section-9.5-4.3.1">measure where damping applies to their own prefixes.<a href="#section-9.5-4.3.1" class="pilcrow">¶</a></p>
@@ -2306,14 +2331,22 @@ peers of a service as well as to its own neighbours.<a href="#section-9.6-1" cla
 <p id="section-9.7-1">Local Nodes provide service to a limited region and are deliberately
 not visible to the whole Internet, for example to serve a region with
 rich internal connectivity but unreliable or expensive external
-connectivity. Local Nodes advertise covering routes in such a way that
-their propagation is restricted, using communities such as NO_EXPORT
-<span>[<a href="#RFC1997" class="cite xref">RFC1997</a>]</span>, the Only to Customer attribute <span>[<a href="#RFC9234" class="cite xref">RFC9234</a>]</span>, or peering
-rather than transit import policies.<a href="#section-9.7-1" class="pilcrow">¶</a></p>
-<p id="section-9.7-2">Propagation should require the presence of explicit attributes rather
-than rely on implicit default policy. A route leak, in which a route
-propagates beyond its intended scope, can overwhelm a Local Node and
-degrade service network-wide.<a href="#section-9.7-2" class="pilcrow">¶</a></p>
+connectivity. Local Nodes advertise anycast routes in such a way that
+their propagation is restricted, using separate eBGP sessions where the
+remote neighbour applies a downstream-only (peering) distribution
+policy, or using communities such as NOPEER <span>[<a href="#RFC3765" class="cite xref">RFC3765</a>]</span>, or the Only to
+Customer attribute <span>[<a href="#RFC9234" class="cite xref">RFC9234</a>]</span>.<a href="#section-9.7-1" class="pilcrow">¶</a></p>
+<p id="section-9.7-2">Propagation <span class="bcp14">MAY</span> require the presence of explicit attributes rather than
+rely on implicit default policy. In the absence of explicit attributes,
+eBGP sessions could be separated in two to communicate anycast and
+unicast propagation distinctly. A separate peering and origin AS <span class="bcp14">MAY</span> be
+used for unicast versus anycast prefix advertisements. The usage of a
+separate AS for unicast and anycast allows for unique upstream provider
+intent for BGP Roles <span>[<a href="#RFC9234" class="cite xref">RFC9234</a>]</span> and Autonomous System Provider
+Authorization (ASPA) <span>[<a href="#I-D.ietf-sidrops-aspa-verification" class="cite xref">I-D.ietf-sidrops-aspa-verification</a>]</span>.<a href="#section-9.7-2" class="pilcrow">¶</a></p>
+<p id="section-9.7-3">A route leak, in which a route propagates beyond its intended scope
+<span>[<a href="#RFC7908" class="cite xref">RFC7908</a>]</span>, can overwhelm a Local Node and degrade service
+network-wide.<a href="#section-9.7-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="other-peoples-networks">
@@ -2415,86 +2448,111 @@ used to announce anycast Service Addresses. The maxLength of each ROA
 more-specific announcements by others are invalid.<a href="#section-10.1-1" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="origin-asn">
+<div id="aspa">
 <section id="section-10.2">
-        <h3 id="name-choice-of-origin-asn">
-<a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-choice-of-origin-asn" class="section-name selfRef">Choice of Origin ASN</a>
+        <h3 id="name-aspa-objects-for-anycast-as">
+<a href="#section-10.2" class="section-number selfRef">10.2. </a><a href="#name-aspa-objects-for-anycast-as" class="section-name selfRef">ASPA Objects for Anycast ASes</a>
         </h3>
-<p id="section-10.2-1">Anycast Nodes for a service <span class="bcp14">SHOULD</span> originate the service's routes from a
+<p id="section-10.2-1">ASes running anycast services <span class="bcp14">SHOULD</span> sign an ASPA object
+<span>[<a href="#I-D.ietf-sidrops-aspa-profile" class="cite xref">I-D.ietf-sidrops-aspa-profile</a>]</span> wherein the provider list only contains
+the absolute set of networks that should communicate anycast prefixes
+upstream or laterally. A network that is only a lateral peer of the AS
+should not be listed, since listing it would authorise it to propagate
+the AS's routes further, and a route leak by that peer might then go
+undetected.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
+<p id="section-10.2-2">The list must also be complete, since routes received through a provider
+that is missing from it may be treated as invalid. It should cover the
+providers used at every Anycast Node, together with any standby
+providers, such as denial-of-service mitigation services, which
+<span>[<a href="#I-D.ietf-sidrops-aspa-verification" class="cite xref">I-D.ietf-sidrops-aspa-verification</a>]</span> recommends adding in advance.<a href="#section-10.2-2" class="pilcrow">¶</a></p>
+<p id="section-10.2-3">An ASPA object applies to an AS as a whole and not to individual
+prefixes. An operator whose anycast prefixes have different providers
+from its unicast prefixes can only express that difference by using a
+separate AS for each (<a href="#propagation-scope" class="auto internal xref">Section 9.7</a>).<a href="#section-10.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="origin-asn">
+<section id="section-10.3">
+        <h3 id="name-choice-of-origin-asn">
+<a href="#section-10.3" class="section-number selfRef">10.3. </a><a href="#name-choice-of-origin-asn" class="section-name selfRef">Choice of Origin ASN</a>
+        </h3>
+<p id="section-10.3-1">Anycast Nodes for a service <span class="bcp14">SHOULD</span> originate the service's routes from a
 single origin ASN. An operator with good reason to use more than one,
 for example because nodes are operated by different organisations,
-<span class="bcp14">SHOULD</span> keep the number small and document the reason.<a href="#section-10.2-1" class="pilcrow">¶</a></p>
-<p id="section-10.2-2">Node identity in the control plane, where required, <span class="bcp14">SHOULD</span> be conveyed
+<span class="bcp14">SHOULD</span> keep the number small and document the reason.<a href="#section-10.3-1" class="pilcrow">¶</a></p>
+<p id="section-10.3-2">Node identity in the control plane, where required, <span class="bcp14">SHOULD</span> be conveyed
 using BGP communities, such as large communities <span>[<a href="#RFC8092" class="cite xref">RFC8092</a>]</span>, rather
-than by a distinct origin ASN. Node identity in the data plane is
-provided by node identification mechanisms (<a href="#node-identification" class="auto internal xref">Section 6.4</a>).<a href="#section-10.2-2" class="pilcrow">¶</a></p>
-<p id="section-10.2-3">This restores the recommendation of <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>, which advised that
-Anycast Nodes use the same origin AS for their advertisements.<a href="#section-10.2-3" class="pilcrow">¶</a></p>
+than by a distinct origin ASN. Optionally, the AGGREGATOR attribute
+<span>[<a href="#RFC4271" class="cite xref">RFC4271</a>]</span> <span class="bcp14">MAY</span> be used to identify the individual Anycast Node
+originating a prefix. Node identity in the data plane is provided by
+node identification mechanisms (<a href="#node-identification" class="auto internal xref">Section 6.4</a>).<a href="#section-10.3-2" class="pilcrow">¶</a></p>
+<p id="section-10.3-3">This restores the recommendation of <span>[<a href="#RFC4786" class="cite xref">RFC4786</a>]</span>, which advised that
+Anycast Nodes use the same origin AS for their advertisements.<a href="#section-10.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="why-not-6382">
-<section id="section-10.3">
+<section id="section-10.4">
         <h3 id="name-why-rfc-6382-is-no-longer-b">
-<a href="#section-10.3" class="section-number selfRef">10.3. </a><a href="#name-why-rfc-6382-is-no-longer-b" class="section-name selfRef">Why RFC 6382 Is No Longer Best Current Practice</a>
+<a href="#section-10.4" class="section-number selfRef">10.4. </a><a href="#name-why-rfc-6382-is-no-longer-b" class="section-name selfRef">Why RFC 6382 Is No Longer Best Current Practice</a>
         </h3>
-<p id="section-10.3-1"><span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> recommended that each node of a globally anycast service use
+<p id="section-10.4-1"><span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> recommended that each node of a globally anycast service use
 a unique origin ASN, and that monitoring systems treat inconsistent
 origins for such prefixes as normal. In an Internet with widely
 deployed Route Origin Validation that advice provides little benefit at
-some cost:<a href="#section-10.3-1" class="pilcrow">¶</a></p>
+some cost:<a href="#section-10.4-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-10.3-2.1">
-            <p id="section-10.3-2.1.1">Route Origin Validation checks the origin, not the location. Every
+<li class="normal" id="section-10.4-2.1">
+            <p id="section-10.4-2.1.1">Route Origin Validation checks the origin, not the location. Every
 per-node ASN is a valid origin everywhere, so a hijacker can forge any
 one of them. <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> itself acknowledged that origin-based
-detection catches only accidental re-origination.<a href="#section-10.3-2.1.1" class="pilcrow">¶</a></p>
+detection catches only accidental re-origination.<a href="#section-10.4-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-10.3-2.2">
-            <p id="section-10.3-2.2.1">Treating many origins for a prefix as normal suppresses exactly the
-alarm that a forged-origin hijack would raise.<a href="#section-10.3-2.2.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-10.4-2.2">
+            <p id="section-10.4-2.2.1">Treating many origins for a prefix as normal suppresses exactly the
+alarm that a forged-origin hijack would raise.<a href="#section-10.4-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-10.3-2.3">
-            <p id="section-10.3-2.3.1">Each origin requires its own ROA for every prefix, multiplying the
+          <li class="normal" id="section-10.4-2.3">
+            <p id="section-10.4-2.3.1">Each origin requires its own ROA for every prefix, multiplying the
 objects that must be kept correct, often across organisational
-boundaries.<a href="#section-10.3-2.3.1" class="pilcrow">¶</a></p>
+boundaries.<a href="#section-10.4-2.3.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-10.3-2.4">
-            <p id="section-10.3-2.4.1">The scarcity of 16-bit ASNs that motivated special allocation policy
-no longer applies.<a href="#section-10.3-2.4.1" class="pilcrow">¶</a></p>
+          <li class="normal" id="section-10.4-2.4">
+            <p id="section-10.4-2.4.1">The scarcity of 16-bit ASNs that motivated special allocation policy
+no longer applies.<a href="#section-10.4-2.4.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-10.3-2.5">
-            <p id="section-10.3-2.5.1">The troubleshooting and attribution goals of <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> are better met
+          <li class="normal" id="section-10.4-2.5">
+            <p id="section-10.4-2.5.1">The troubleshooting and attribution goals of <span>[<a href="#RFC6382" class="cite xref">RFC6382</a>]</span> are better met
 by communities, catchment measurement (<a href="#catchment-stability" class="auto internal xref">Section 6.1</a>) and
-in-band node identification (<a href="#node-identification" class="auto internal xref">Section 6.4</a>).<a href="#section-10.3-2.5.1" class="pilcrow">¶</a></p>
+in-band node identification (<a href="#node-identification" class="auto internal xref">Section 6.4</a>).<a href="#section-10.4-2.5.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="what-rfc-6382-got-right">
-<section id="section-10.4">
+<section id="section-10.5">
         <h3 id="name-what-rfc-6382-got-right">
-<a href="#section-10.4" class="section-number selfRef">10.4. </a><a href="#name-what-rfc-6382-got-right" class="section-name selfRef">What RFC 6382 Got Right</a>
+<a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-what-rfc-6382-got-right" class="section-name selfRef">What RFC 6382 Got Right</a>
         </h3>
-<p id="section-10.4-1">Per-node origins limit the impact of an error in a single ROA to a
+<p id="section-10.5-1">Per-node origins limit the impact of an error in a single ROA to a
 single node, and AS path verification <span>[<a href="#I-D.ietf-sidrops-aspa-verification" class="cite xref">I-D.ietf-sidrops-aspa-verification</a>]</span>
-may be more precise when each node's providers are declared separately.<a href="#section-10.4-1" class="pilcrow">¶</a></p>
+may be more precise when each node's providers are declared separately.<a href="#section-10.5-1" class="pilcrow">¶</a></p>
 <ul class="normal ulEmpty">
-<li class="normal ulEmpty" id="section-10.4-2.1">
-            <p id="section-10.4-2.1.1">Help wanted: guidance on obtaining these benefits with a single origin
-ASN, or a frank statement of the trade-off.<a href="#section-10.4-2.1.1" class="pilcrow">¶</a></p>
+<li class="normal ulEmpty" id="section-10.5-2.1">
+            <p id="section-10.5-2.1.1">Help wanted: guidance on obtaining these benefits with a single origin
+ASN, or a frank statement of the trade-off.<a href="#section-10.5-2.1.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
 </div>
 <div id="hijack-detection">
-<section id="section-10.5">
+<section id="section-10.6">
         <h3 id="name-hijack-detection">
-<a href="#section-10.5" class="section-number selfRef">10.5. </a><a href="#name-hijack-detection" class="section-name selfRef">Hijack Detection</a>
+<a href="#section-10.6" class="section-number selfRef">10.6. </a><a href="#name-hijack-detection" class="section-name selfRef">Hijack Detection</a>
         </h3>
-<p id="section-10.5-1">A hijack of an anycast prefix looks much like an additional node.
+<p id="section-10.6-1">A hijack of an anycast prefix looks much like an additional node.
 Catchment measurement (<a href="#catchment-stability" class="auto internal xref">Section 6.1</a>) and node identification
 (<a href="#node-identification" class="auto internal xref">Section 6.4</a>) reveal catchments served by nodes the operator
-does not recognise, and so double as hijack detection.<a href="#section-10.5-1" class="pilcrow">¶</a></p>
+does not recognise, and so double as hijack detection.<a href="#section-10.6-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2759,6 +2817,10 @@ NTP, can be used as reflectors in amplification attacks.<a href="#section-13.3-1
         <dd>
 <span class="refAuthor">Duke, M.</span>, <span class="refAuthor">Banks, N.</span>, and <span class="refAuthor">C. Huitema</span>, <span class="refTitle">"QUIC-LB: Generating Routable QUIC Connection IDs"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-quic-load-balancers-22</span>, <time datetime="2026-10-23" class="refDate">23 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-quic-load-balancers-22">https://datatracker.ietf.org/doc/html/draft-ietf-quic-load-balancers-22</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="I-D.ietf-sidrops-aspa-profile">[I-D.ietf-sidrops-aspa-profile]</dt>
+        <dd>
+<span class="refAuthor">Snijders, J.</span>, <span class="refAuthor">Azimov, A.</span>, <span class="refAuthor">Uskov, E.</span>, <span class="refAuthor">Bush, R.</span>, <span class="refAuthor">Housley, R.</span>, and <span class="refAuthor">B. Maddison</span>, <span class="refTitle">"A Profile for Autonomous System Provider Authorization"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-sidrops-aspa-profile-34</span>, <time datetime="2026-12-17" class="refDate">17 December 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-aspa-profile-34">https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-aspa-profile-34</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="I-D.ietf-sidrops-aspa-verification">[I-D.ietf-sidrops-aspa-verification]</dt>
         <dd>
 <span class="refAuthor">Azimov, A.</span>, <span class="refAuthor">Bogomazov, E.</span>, <span class="refAuthor">Bush, R.</span>, <span class="refAuthor">Patel, K.</span>, <span class="refAuthor">Snijders, J.</span>, and <span class="refAuthor">K. Sriram</span>, <span class="refTitle">"BGP AS_PATH Validation Based on Autonomous System Provider Authorization (ASPA) Objects"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-sidrops-aspa-verification-34</span>, <time datetime="2026-12-17" class="refDate">17 December 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-aspa-verification-34">https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-aspa-verification-34</a>&gt;</span>. </dd>
@@ -2790,6 +2852,10 @@ NTP, can be used as reflectors in amplification attacks.<a href="#section-13.3-1
 <dt id="RFC3704">[RFC3704]</dt>
         <dd>
 <span class="refAuthor">Baker, F.</span> and <span class="refAuthor">P. Savola</span>, <span class="refTitle">"Ingress Filtering for Multihomed Networks"</span>, <span class="seriesInfo">BCP 84</span>, <span class="seriesInfo">RFC 3704</span>, <span class="seriesInfo">DOI 10.17487/RFC3704</span>, <time datetime="2004-03" class="refDate">March 2004</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc3704">https://www.rfc-editor.org/rfc/rfc3704</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC3765">[RFC3765]</dt>
+        <dd>
+<span class="refAuthor">Huston, G.</span>, <span class="refTitle">"NOPEER Community for Border Gateway Protocol (BGP) Route Scope Control"</span>, <span class="seriesInfo">RFC 3765</span>, <span class="seriesInfo">DOI 10.17487/RFC3765</span>, <time datetime="2004-04" class="refDate">April 2004</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc3765">https://www.rfc-editor.org/rfc/rfc3765</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC4786">[RFC4786]</dt>
         <dd>
@@ -2830,6 +2896,10 @@ NTP, can be used as reflectors in amplification attacks.<a href="#section-13.3-1
 <dt id="RFC7873">[RFC7873]</dt>
         <dd>
 <span class="refAuthor">Eastlake 3rd, D.</span> and <span class="refAuthor">M. Andrews</span>, <span class="refTitle">"Domain Name System (DNS) Cookies"</span>, <span class="seriesInfo">RFC 7873</span>, <span class="seriesInfo">DOI 10.17487/RFC7873</span>, <time datetime="2016-05" class="refDate">May 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7873">https://www.rfc-editor.org/rfc/rfc7873</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7908">[RFC7908]</dt>
+        <dd>
+<span class="refAuthor">Sriram, K.</span>, <span class="refAuthor">Montgomery, D.</span>, <span class="refAuthor">McPherson, D.</span>, <span class="refAuthor">Osterweil, E.</span>, and <span class="refAuthor">B. Dickson</span>, <span class="refTitle">"Problem Definition and Classification of BGP Route Leaks"</span>, <span class="seriesInfo">RFC 7908</span>, <span class="seriesInfo">DOI 10.17487/RFC7908</span>, <time datetime="2016-06" class="refDate">June 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7908">https://www.rfc-editor.org/rfc/rfc7908</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC8092">[RFC8092]</dt>
         <dd>
@@ -3220,6 +3290,17 @@ responsible for its content.<a href="#appendix-D-2" class="pilcrow">¶</a></p>
 <div class="email">
 <span>Email:</span>
 <a href="mailto:kurtis.lindqvist@icann.org" class="email">kurtis.lindqvist@icann.org</a>
+</div>
+</address>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Bryton Herdes</span></div>
+<div dir="auto" class="left"><span class="org">Cloudflare</span></div>
+<div dir="auto" class="left">
+<span class="locality">Champaign</span>, <span class="region">Illinois</span> </div>
+<div dir="auto" class="left"><span class="country-name">United States of America</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:bryton@cloudflare.com" class="email">bryton@cloudflare.com</a>
 </div>
 </address>
 </section>

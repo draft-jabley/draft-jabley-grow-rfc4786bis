@@ -6,7 +6,9 @@ Network Working Group                                           J. Abley
 Internet-Draft                                                Cloudflare
 Obsoletes: 4786, 6382 (if approved)                         K. Lindqvist
 Intended status: Best Current Practice                             ICANN
-Expires: 24 June 2027                                   21 December 2026
+Expires: 30 June 2027                                          B. Herdes
+                                                              Cloudflare
+                                                        27 December 2026
 
 
                      Operation of Anycast Services
@@ -17,8 +19,8 @@ Abstract
    As the Internet has grown, many services with high availability
    requirements have come to be distributed using anycast.  RFC 4786
    described the operation of such services at a time when anycast was
-   used mainly for the DNS, and when a change of route in the middle of
-   a transaction was treated as a rare nuisance to be warned about.
+   used mainly for the Domain Name System (DNS), and when stateful
+   services on anycast IP addresses were less commonly deployed.
 
    Twenty years later anycast carries long-lived, stateful, encrypted
    sessions, is used for the source addresses of outbound traffic as
@@ -58,7 +60,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 24 June 2027.
+   This Internet-Draft will expire on 30 June 2027.
 
 Copyright Notice
 
@@ -118,10 +120,11 @@ Table of Contents
      9.12. Multi-Service Nodes
    10. Routing Security and Origin ASNs
      10.1.  ROAs for Anycast Prefixes
-     10.2.  Choice of Origin ASN
-     10.3.  Why RFC 6382 Is No Longer Best Current Practice
-     10.4.  What RFC 6382 Got Right
-     10.5.  Hijack Detection
+     10.2.  ASPA Objects for Anycast ASes
+     10.3.  Choice of Origin ASN
+     10.4.  Why RFC 6382 Is No Longer Best Current Practice
+     10.5.  What RFC 6382 Got Right
+     10.6.  Hijack Detection
    11. Operations
      11.1.  Capacity Planning
      11.2.  ICMP
@@ -236,7 +239,7 @@ Table of Contents
 
    This document also obsoletes [RFC6382], whose recommendation of a
    unique origin autonomous system number per anycast node is reversed
-   in Section 10.2, for the reasons given in Section 10.3.
+   in Section 10.3, for the reasons given in Section 10.4.
 
    [RFC7094] remains the reference for the architectural properties of
    anycast.  [RFC9199] gives advice specific to large authoritative DNS
@@ -303,9 +306,9 @@ Table of Contents
    Catchment Shift:  A change in the routing system that moves part of
       one node's catchment to another node.
 
-   Draining:  The gradual removal of a node from service, by making its
-      routes less preferred and allowing existing flows to complete
-      before the routes are withdrawn (Section 5.2).
+   Draining:  The gradual removal of a node from service, by directing
+      new flows to another node while existing flows complete, before
+      the node's routes are withdrawn (Section 5.2).
 
    Steering:  Forwarding a packet from the node at which the routing
       system delivered it to the node that holds the state for its flow
@@ -437,10 +440,13 @@ Table of Contents
    delivered to more than one node.  ECMP selection SHOULD be per flow
    rather than per packet, using a hash over fields that are constant
    for the life of the flow [RFC2992].  For IPv6, the flow label
-   [RFC6437] can be included in the hash.  Hash functions that minimise
-   re-mapping of existing flows when the set of next hops changes
-   (consistent or resilient hashing) reduce the disruption caused by the
-   addition or removal of a path.
+   [RFC6437] can be included in the hash, but this presents a risk to
+   flow affinity if the label changes during the life of a flow, for
+   example because a middlebox rewrites it or because the sending host
+   selects a new label after a retransmission timeout.  Hash functions
+   that minimise re-mapping of existing flows when the set of next hops
+   changes (consistent or resilient hashing) reduce the disruption
+   caused by the addition or removal of a path.
 
    Per-packet load balancing (PPLB) across links to different
    neighbouring autonomous systems that have selected different nodes
@@ -455,17 +461,26 @@ Table of Contents
    the node's entire catchment at once, and every flow in that catchment
    is disrupted unless it can be repaired.
 
-   Operators SHOULD drain a node before withdrawing it.  Draining makes
-   the node's routes less preferred, for example by AS_PATH prepending,
-   by communities that lower local preference in neighbouring networks,
-   or by withdrawing from a subset of neighbours, so that new flows go
-   elsewhere while existing flows complete.  The routes are withdrawn
-   only once traffic has fallen to an acceptable level.  The duration of
-   draining should be informed by the distribution of flow lifetimes for
-   the service.
+   Operators SHOULD drain a node before withdrawing it.  Draining a node
+   does not remove its BGP advertisements, but instead tunnels or
+   offloads anycast service requests for new connections to another
+   Anycast Node.  This allows existing connections to be served and
+   finished without breakage, and new ones to start on a new node.  The
+   duration of draining should be informed by the distribution of flow
+   lifetimes for the service.
 
-   Each change made while draining counts against the route flap damping
-   budget of the prefix (Section 9.5).
+   The node chosen to receive new connections should be the one to which
+   the routing system is predicted to deliver the same traffic once the
+   routes are withdrawn [ANYOPT], so that the withdrawal does not
+   disrupt those connections in turn.  A node's catchment may be divided
+   between several other nodes when it is withdrawn, so the prediction
+   may differ from one source to another.
+
+   After the node is drained, its BGP routes may be withdrawn, but the
+   internal forwarding plane MAY be kept intact for anycast.  For
+   example, the NO_EXPORT community [RFC1997] may be used for this
+   purpose, to forward traffic internally even if there are neighbours
+   whose routing is stuck.
 
 5.3.  Making Nodes Interchangeable
 
@@ -576,6 +591,15 @@ Table of Contents
    operators to distinguish disruption caused by routing from faults in
    the application, and to quantify the cost of each kind of routing
    event.
+
+   Tracking connection lifetimes, together with data such as the rate of
+   TCP resets and QUIC stateless resets [RFC9000], is useful for
+   correlating the impact of events such as node drains.  Connections
+   that end earlier than is usual for the service, or a rise in resets
+   above the normal level at the drained node or at the nodes that
+   receive its traffic, suggest that a drain has disrupted flows rather
+   than allowed them to complete.  The same connection lifetime data can
+   be used to choose the duration of draining (Section 5.2).
 
       Help wanted: operator experience of correlating flow-level signals
       with routing events, and any published data on flows disrupted per
@@ -799,8 +823,7 @@ Table of Contents
    *  limit the rate at which the announcements of each node change;
 
    *  prefer a single change of preference to repeated withdrawals,
-      particularly while draining a node and during denial-of-service
-      response (Section 12); and
+      particularly during denial-of-service response (Section 12); and
 
    *  measure where damping applies to their own prefixes.
 
@@ -820,15 +843,25 @@ Table of Contents
    Local Nodes provide service to a limited region and are deliberately
    not visible to the whole Internet, for example to serve a region with
    rich internal connectivity but unreliable or expensive external
-   connectivity.  Local Nodes advertise covering routes in such a way
-   that their propagation is restricted, using communities such as
-   NO_EXPORT [RFC1997], the Only to Customer attribute [RFC9234], or
-   peering rather than transit import policies.
+   connectivity.  Local Nodes advertise anycast routes in such a way
+   that their propagation is restricted, using separate eBGP sessions
+   where the remote neighbour applies a downstream-only (peering)
+   distribution policy, or using communities such as NOPEER [RFC3765],
+   or the Only to Customer attribute [RFC9234].
 
-   Propagation should require the presence of explicit attributes rather
-   than rely on implicit default policy.  A route leak, in which a route
-   propagates beyond its intended scope, can overwhelm a Local Node and
-   degrade service network-wide.
+   Propagation MAY require the presence of explicit attributes rather
+   than rely on implicit default policy.  In the absence of explicit
+   attributes, eBGP sessions could be separated in two to communicate
+   anycast and unicast propagation distinctly.  A separate peering and
+   origin AS MAY be used for unicast versus anycast prefix
+   advertisements.  The usage of a separate AS for unicast and anycast
+   allows for unique upstream provider intent for BGP Roles [RFC9234]
+   and Autonomous System Provider Authorization (ASPA)
+   [I-D.ietf-sidrops-aspa-verification].
+
+   A route leak, in which a route propagates beyond its intended scope
+   [RFC7908], can overwhelm a Local Node and degrade service network-
+   wide.
 
 9.8.  Other People's Networks
 
@@ -899,7 +932,29 @@ Table of Contents
    ROA SHOULD match the prefix length actually announced [RFC9319], so
    that more-specific announcements by others are invalid.
 
-10.2.  Choice of Origin ASN
+10.2.  ASPA Objects for Anycast ASes
+
+   ASes running anycast services SHOULD sign an ASPA object
+   [I-D.ietf-sidrops-aspa-profile] wherein the provider list only
+   contains the absolute set of networks that should communicate anycast
+   prefixes upstream or laterally.  A network that is only a lateral
+   peer of the AS should not be listed, since listing it would authorise
+   it to propagate the AS's routes further, and a route leak by that
+   peer might then go undetected.
+
+   The list must also be complete, since routes received through a
+   provider that is missing from it may be treated as invalid.  It
+   should cover the providers used at every Anycast Node, together with
+   any standby providers, such as denial-of-service mitigation services,
+   which [I-D.ietf-sidrops-aspa-verification] recommends adding in
+   advance.
+
+   An ASPA object applies to an AS as a whole and not to individual
+   prefixes.  An operator whose anycast prefixes have different
+   providers from its unicast prefixes can only express that difference
+   by using a separate AS for each (Section 9.7).
+
+10.3.  Choice of Origin ASN
 
    Anycast Nodes for a service SHOULD originate the service's routes
    from a single origin ASN.  An operator with good reason to use more
@@ -908,13 +963,15 @@ Table of Contents
 
    Node identity in the control plane, where required, SHOULD be
    conveyed using BGP communities, such as large communities [RFC8092],
-   rather than by a distinct origin ASN.  Node identity in the data
-   plane is provided by node identification mechanisms (Section 6.4).
+   rather than by a distinct origin ASN.  Optionally, the AGGREGATOR
+   attribute [RFC4271] MAY be used to identify the individual Anycast
+   Node originating a prefix.  Node identity in the data plane is
+   provided by node identification mechanisms (Section 6.4).
 
    This restores the recommendation of [RFC4786], which advised that
    Anycast Nodes use the same origin AS for their advertisements.
 
-10.3.  Why RFC 6382 Is No Longer Best Current Practice
+10.4.  Why RFC 6382 Is No Longer Best Current Practice
 
    [RFC6382] recommended that each node of a globally anycast service
    use a unique origin ASN, and that monitoring systems treat
@@ -941,7 +998,7 @@ Table of Contents
       met by communities, catchment measurement (Section 6.1) and in-
       band node identification (Section 6.4).
 
-10.4.  What RFC 6382 Got Right
+10.5.  What RFC 6382 Got Right
 
    Per-node origins limit the impact of an error in a single ROA to a
    single node, and AS path verification
@@ -951,7 +1008,7 @@ Table of Contents
       Help wanted: guidance on obtaining these benefits with a single
       origin ASN, or a frank statement of the trade-off.
 
-10.5.  Hijack Detection
+10.6.  Hijack Detection
 
    A hijack of an anycast prefix looks much like an additional node.
    Catchment measurement (Section 6.1) and node identification
@@ -1138,6 +1195,14 @@ Table of Contents
               <https://datatracker.ietf.org/doc/html/draft-ietf-quic-
               load-balancers-22>.
 
+   [I-D.ietf-sidrops-aspa-profile]
+              Snijders, J., Azimov, A., Uskov, E., Bush, R., Housley,
+              R., and B. Maddison, "A Profile for Autonomous System
+              Provider Authorization", Work in Progress, Internet-Draft,
+              draft-ietf-sidrops-aspa-profile-34, 17 December 2026,
+              <https://datatracker.ietf.org/doc/html/draft-ietf-sidrops-
+              aspa-profile-34>.
+
    [I-D.ietf-sidrops-aspa-verification]
               Azimov, A., Bogomazov, E., Bush, R., Patel, K., Snijders,
               J., and K. Sriram, "BGP AS_PATH Validation Based on
@@ -1181,6 +1246,11 @@ Table of Contents
    [RFC3704]  Baker, F. and P. Savola, "Ingress Filtering for Multihomed
               Networks", BCP 84, RFC 3704, DOI 10.17487/RFC3704, March
               2004, <https://www.rfc-editor.org/rfc/rfc3704>.
+
+   [RFC3765]  Huston, G., "NOPEER Community for Border Gateway Protocol
+              (BGP) Route Scope Control", RFC 3765,
+              DOI 10.17487/RFC3765, April 2004,
+              <https://www.rfc-editor.org/rfc/rfc3765>.
 
    [RFC4786]  Abley, J. and K. Lindqvist, "Operation of Anycast
               Services", BCP 126, RFC 4786, DOI 10.17487/RFC4786,
@@ -1228,6 +1298,11 @@ Table of Contents
    [RFC7873]  Eastlake 3rd, D. and M. Andrews, "Domain Name System (DNS)
               Cookies", RFC 7873, DOI 10.17487/RFC7873, May 2016,
               <https://www.rfc-editor.org/rfc/rfc7873>.
+
+   [RFC7908]  Sriram, K., Montgomery, D., McPherson, D., Osterweil, E.,
+              and B. Dickson, "Problem Definition and Classification of
+              BGP Route Leaks", RFC 7908, DOI 10.17487/RFC7908, June
+              2016, <https://www.rfc-editor.org/rfc/rfc7908>.
 
    [RFC8092]  Heitz, J., Ed., Snijders, J., Ed., Patel, K., Bagdonas,
               I., and N. Hilliard, "BGP Large Communities Attribute",
@@ -1466,3 +1541,10 @@ Authors' Addresses
    Kurtis Lindqvist
    ICANN
    Email: kurtis.lindqvist@icann.org
+
+
+   Bryton Herdes
+   Cloudflare
+   Champaign, Illinois
+   United States of America
+   Email: bryton@cloudflare.com
