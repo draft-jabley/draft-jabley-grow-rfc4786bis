@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-27T05:09:08.075858+00:00",
+  "timestamp": "2026-12-29T06:41:00.968548+00:00",
   "repo": "draft-jabley/draft-jabley-grow-rfc4786bis",
   "labels": [
     {
@@ -174,6 +174,49 @@
         "oid": "94e4e9b0cc6010e59412e557518509475ca9c3d0"
       },
       "comments": [],
+      "reviews": []
+    },
+    {
+      "number": 5,
+      "id": "PR_kwDOWb9Cdc8AAAABaozmvw",
+      "title": "Various edits, BGP, route leak guidance",
+      "url": "https://github.com/draft-jabley/draft-jabley-grow-rfc4786bis/pull/5",
+      "state": "MERGED",
+      "author": "next-hopself",
+      "authorAssociation": "CONTRIBUTOR",
+      "assignees": [],
+      "labels": [],
+      "body": "The main change is to draining (Section 5.2). The current text drains a node by prepending, lowering local preference, or withdrawing from some neighbours. All of these move existing flows along with new ones, so they break the flows that draining is meant to protect.\n\nThe new text keeps the node's BGP routes in place and tunnels only new connections to another node. That node should be the one predicted to receive the traffic after withdrawal, so the withdrawal doesn't break those connections either. The definition in Section 2 and the flap damping advice in Section 9.5 now match.\n\nOther changes:\n\n- **Abstract:** expands DNS and rewords the comparison with 2006.\n- **5.1:** notes the risk to flow affinity if the IPv6 flow label changes mid-flow.\n- **6.3:** suggests connection lifetimes, TCP resets and QUIC stateless resets for measuring the impact of a drain.\n- **9.7:** allows separate eBGP sessions, or a separate AS, for anycast and unicast. Replaces NO_EXPORT with NOPEER in the examples and cites RFC 7908 for route leaks.\n- **10.2 (new):** advises signing an ASPA object that lists only the networks that should propagate anycast prefixes. Later subsections of Section 10 are renumbered.\n- **10.3:** allows AGGREGATOR as an optional way to identify the originating node.\n- **Authors:** adds Bryton Herdes.\n\nPoints to check:\n\n- Section 9.7 now says propagation \"MAY\" require explicit attributes, where it previously said \"should\".\n- RFC 4271 defines AGGREGATOR for aggregated routes, so using it as a node identifier goes beyond its original purpose.\n\nThe draft renders with kramdown-rfc and xml2rfc without warnings. I didn't run `make lint`.\n\nThese edits were prepared with the help of an AI tool (OpenCode, using Claude Opus 5.6).\n",
+      "createdAt": "2026-12-27T16:57:53Z",
+      "updatedAt": "2026-12-27T17:18:31Z",
+      "baseRepository": "draft-jabley/draft-jabley-grow-rfc4786bis",
+      "baseRefName": "main",
+      "baseRefOid": "94e4e9b0cc6010e59412e557518509475ca9c3d0",
+      "headRepository": "next-hopself/draft-jabley-grow-rfc4786bis",
+      "headRefName": "proposed-edits",
+      "headRefOid": "a97b87a866c5fb37c93fcfb43a8b6a988d4f7b0e",
+      "closedAt": "2026-12-27T17:18:31Z",
+      "mergedAt": "2026-12-27T17:18:31Z",
+      "mergedBy": "ableyjoe",
+      "mergeCommit": {
+        "oid": "455d9d4ee5a63c8091d0294157ea2f4f4ff6a7f2"
+      },
+      "comments": [
+        {
+          "author": "next-hopself",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "@ableyjoe ",
+          "createdAt": "2026-12-27T17:03:01Z",
+          "updatedAt": "2026-12-27T17:03:01Z"
+        },
+        {
+          "author": "ableyjoe",
+          "authorAssociation": "CONTRIBUTOR",
+          "body": "To the extent that I can tell by reading a markdown diff, that all looks good. I'll merge and that will make it easier to admire this brave new world in context. ",
+          "createdAt": "2026-12-27T17:18:20Z",
+          "updatedAt": "2026-12-27T17:18:20Z"
+        }
+      ],
       "reviews": []
     }
   ]
